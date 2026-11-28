@@ -31,6 +31,7 @@ namespace audio_driver {
 class StaticDriverPins : public DriverDeviceInfo {
  public:
   StaticDriverPins() {
+    
   #if defined(I2C_SCL) && defined(I2C_SDA)
     // add i2c codec pins: scl, sda
     addI2C(PinFunction::CODEC, I2C_SCL, I2C_SDA);
@@ -43,7 +44,7 @@ class StaticDriverPins : public DriverDeviceInfo {
   }
 
   bool configure(int port = 0) {
-    if (index == 0) {
+    if (port == 0) {
       #ifdef I2S_WS
       // add i2s pins: mclk, bck, ws, data_out, data_in
       addI2S(PinFunction::CODEC, I2S_MCK, I2S_BCK, I2S_WS, I2S_SD, I2S_SD_IN, port);

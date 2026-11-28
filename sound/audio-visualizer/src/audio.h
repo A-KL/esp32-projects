@@ -9,7 +9,6 @@
 # include "RadioStream.h"
 # include "bands.h"
 # include "VuOutput.h"
-# include "outputs.h"
 
 //                                            I2SStream-In -|                |-> AudioRealFFT
 //                                    |-> EncodedAudioStream -> MultiOutput -|-> VolumeStream -> NumberFormatConverterStreamV2 -> PortAudioStream [I2SStream]
@@ -32,58 +31,8 @@ const std::vector<RadioStation> Playlist = {
 
 #ifdef ARDUINO_ARCH_ESP32
   #include "AudioTools/AudioLibs/I2SCodecStream.h"
-  #include "StaticDriverPins.h"
-  #include "AudioDriver.h"
-
-  #define Q(x) #x
-  #define QUOTE(x) Q(x)
-  #define MAKE_INCLUDE_NAME(x) QUOTE(x.h)
-
-  #ifdef USE_PORT0_CODEC
-  # if __has_include(MAKE_INCLUDE_NAME(USE_PORT0_CODEC))
-  #  include MAKE_INCLUDE_NAME(USE_PORT0_CODEC)
-  # endif
-  #else
-  # define USE_PORT0_CODEC NoDriver
-  #endif
-
-  #ifdef USE_PORT1_CODEC
-  # if __has_include(MAKE_INCLUDE_NAME(USE_PORT1_CODEC))
-  #  include MAKE_INCLUDE_NAME(USE_PORT1_CODEC)
-  # endif
-  #else
-  # define USE_PORT1_CODEC NoDriver
-  #endif
-
-  #ifdef USE_PORT2_CODEC
-  # if __has_include(MAKE_INCLUDE_NAME(USE_PORT2_CODEC))
-  #  include MAKE_INCLUDE_NAME(USE_PORT2_CODEC)
-  # endif
-  #else
-  # define USE_PORT2_CODEC NoDriver
-  #endif
-
-  StaticDriverPins pins[I2S_COUNT];
   I2SCodecStream outs[I2S_COUNT];
-  AudioBoard* audio_boards[I2S_COUNT];
-
-  void setupCodecs() 
-  {
-  # if defined(ARDUINO_ARCH_ESP32)
-    AudioDriver* driver = &USE_PORT0_CODEC;
-
-    for (auto i=0; i<I2S_COUNT; i++) {
-        pins[i].configure(i);
-        if (i == 1) driver = &USE_PORT1_CODEC;
-        if (i == 2) driver = &USE_PORT2_CODEC; 
-        if (i > 2) driver = &NoDriver;
-        audio_boards[i] = new AudioBoard(driver, &pins[i]);
-        outs[i].setBoard(audio_boards[i]);
-    }
-  # endif
-  }
-
-  I2SStream speakers_out[I2S_COUNT];
+  // I2SStream speakers_out[I2S_COUNT];
   // I2SStream stream_in;
 #else
   #include <iostream>
@@ -93,8 +42,8 @@ const std::vector<RadioStation> Playlist = {
   // File stream_in("./sound/M1F1-int16WE-AFsp.wav");
 #endif
 
-AudioInfo info_in(48000, 2, 16);
-AudioInfo info_out(48000, 2, 32);
+AudioInfo info_in(44100, 2, 16);
+AudioInfo info_out(44100, 2, 16);
 
 RadioStream radio_in(Playlist, WIFI_SSID, WIFI_PASSWORD);
 
@@ -106,7 +55,7 @@ MultiOutput all_out;
 MultiOutput raw_out;
 
 // Equalizer3Bands eq(convert);
-NumberFormatConverterStream convert(speakers_out[I2S_DEFAULT]);
+NumberFormatConverterStream convert(outs[I2S_DEFAULT_PORT]); //speakers_out[I2S_DEFAULT]
 
 LogarithmicVolumeControl lvc(0.1);
 VolumeStream volume_out(convert);
@@ -138,15 +87,6 @@ void printMetadata(MetaDataType type, const char* str, int len)
   if (type == Title) {
     form.track.SetText(str);
   }
-}
-
-void selectAudioOutput(const uint8_t index)
-{
-#if defined(I2S_COUNT) and (I2S_COUNT>1)
-  convert.setStream(speakers_out[index]);
-  form.setIcon(0, index == 0);
-  form.setIcon(1, index == 1);
-#endif
 }
 
 void showRadioInfo(URLStream& stream)
@@ -182,11 +122,24 @@ void setupAudio(const int mode = 0)
 
   // Out - Speakers
   // for (auto& out : outs) {
-  //   out.setAudioInfo(info_out);
-  //   out.begin();
+  //   auto out_config = out.defaultConfig(TX_MODE);
+  //   out_config.copyFrom(info_out);
+  //   if (!out.begin(out_config)) {
+  //     LOGE("Failed to start I2S codec output");
+  //     return;
+  //   }
   // }
-  output_streams_config(speakers_out, info_out, I2S_COUNT);
-  selectAudioOutput(I2S_DEFAULT);
+  auto output_config = outs[0].defaultConfig(TX_MODE);
+  output_config.copyFrom(info_out);
+  if (!outs[0].begin(output_config)) {
+    LOGE("Failed to start I2S codec output");
+    return;
+  }
+  outs[0].setVolume(0.5f);
+  // outs[0].setPAPower(true);
+  convert.setStream(outs[0]);
+  // output_streams_config(speakers_out, info_out, I2S_COUNT);
+  // selectAudioOutput(I2S_DEFAULT);
 
   // Out - EQ
   // cfg_eq = eq.defaultConfig();

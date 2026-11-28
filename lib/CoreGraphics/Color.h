@@ -21,6 +21,8 @@ struct Color
 	const static Color Red;
 
 	const static Color Green;
+	
+	const static Color NormalGreen;
 
 	const static Color DarkGreen;
 
@@ -39,6 +41,10 @@ struct Color
 	const static Color Pink;
 
 	const static Color Gray;
+	
+	const static Color Cyan;
+	
+	const static Color Magenta;
 
 	const static Color LightGray;
 

@@ -18,6 +18,35 @@ void setupLog()
 #endif
 }
 
+void please_stand_by(LcdCanvas<Color>& canvas)
+{
+  const Color colors [] = { 
+    Color::White, Color::Yellow, Color::Cyan, Color::NormalGreen, 
+    Color::Magenta, Color::Red, Color::Blue, Color::Black 
+  };
+
+  const int height = fmin(TFT_WIDTH, TFT_HEIGHT);
+  const int width = fmax(TFT_WIDTH, TFT_HEIGHT);
+
+  const auto color_count = sizeof(colors) / sizeof(Color);
+  const auto stripe_width = width / color_count;
+
+  canvas.Clear(Color::Black);
+
+  for (auto i=0; i<color_count-1; i++) {
+    canvas.DrawFilledRect(i*stripe_width, 0, stripe_width, height, colors[i]);
+  }
+
+  const auto x = stripe_width/2;
+  const auto y = (height - stripe_width) / 2;
+  const auto w = width - stripe_width;
+
+  canvas.DrawFilledRect(x, y, w, stripe_width, Color::Black);
+
+  canvas.SetFont(0, 20);
+  canvas.DrawText(x+5, y+5, w, stripe_width, "Please Stand By", Color::White, Color::Black);
+}
+
 void setup() 
 {
   setupLog();
@@ -25,15 +54,12 @@ void setup()
   canvas.Init(Color::White);
   canvas.LoadFont(NotoSans_Bold, sizeof(NotoSans_Bold));
 
-  // canvas.DrawImage(0, 30, 320, 180, espressif_logo_featured);
-  canvas.DrawText(0, 220, 320, 20, "Connecting...", Color::Black, Color::White);
-  
-  // canvas.Clear(Color::Black);
-  // form.Update(canvas);
+  please_stand_by(canvas);
 
-# ifdef ARDUINO_ARCH_ESP32
-  // LOGI("Core %d. Free heap (MB): %f ", xPortGetCoreID(), (esp_get_free_heap_size()/1024.0/1024));
-# endif
+  // canvas.DrawImage(0, 30, 320, 180, espressif_logo_featured);
+  // canvas.DrawText(0, 220, 320, 20, "Connecting...", Color::Black, Color::White);
+  
+  // form.Update(canvas);
 }
 
 void loop() 

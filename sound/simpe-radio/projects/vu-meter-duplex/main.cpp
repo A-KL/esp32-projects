@@ -15,7 +15,7 @@ AutoAudioInfo auto_info(info);
 I2SStream i2s;
 MultiOutput decoded_out;
 
-VuMeter<int32_t> vu(AUDIO_VU_RATIO);
+VuMeter vu(AUDIO_VU_RATIO);
 // VolumeMeter meter_out;
 AudioRealFFT fft_out;
 SmoothFilter<float, 20> filter;

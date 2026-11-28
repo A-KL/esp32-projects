@@ -16,7 +16,7 @@ MultiOutput decoded_out;
 MultiOutput encoded_out;
 
 I2SStream i2s;
-VuMeter<int16_t> vu(AUDIO_VU_RATIO);
+VuMeter vu(AUDIO_VU_RATIO);
 NumberFormatConverterStream nfc(decoded_out);
 EncodedAudioStream decoder(&nfc, new MP3DecoderHelix());
 
@@ -49,7 +49,7 @@ void setup(){
   auto config = i2s.defaultConfig(TX_MODE);
   config.pin_ws = I2S_WS;
   config.pin_bck = I2S_BCK;
-  config.pin_data = I2S_SD;
+  config.pin_data = I2S_SDO;
   config.is_master = true;
 
   //encoded_out.add(metadata);

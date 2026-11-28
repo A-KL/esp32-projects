@@ -121,23 +121,17 @@ void setupAudio(const int mode = 0)
   vu_out.begin(info_in);
 
   // Out - Speakers
-  // for (auto& out : outs) {
-  //   auto out_config = out.defaultConfig(TX_MODE);
-  //   out_config.copyFrom(info_out);
-  //   if (!out.begin(out_config)) {
-  //     LOGE("Failed to start I2S codec output");
-  //     return;
-  //   }
-  // }
-  auto output_config = outs[0].defaultConfig(TX_MODE);
-  output_config.copyFrom(info_out);
-  if (!outs[0].begin(output_config)) {
-    LOGE("Failed to start I2S codec output");
-    return;
+  for (auto& out : outs) {
+    auto out_config = out.defaultConfig(TX_MODE);
+    out_config.copyFrom(info_out);
+
+    if (!out.begin(out_config)) {
+      LOGE("Failed to start I2S codec output");
+      continue;;
+    }
+    out.setVolume(0.5f);
   }
-  outs[0].setVolume(0.5f);
-  // outs[0].setPAPower(true);
-  convert.setStream(outs[0]);
+
   // output_streams_config(speakers_out, info_out, I2S_COUNT);
   // selectAudioOutput(I2S_DEFAULT);
 

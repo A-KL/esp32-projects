@@ -44,7 +44,7 @@ void setup()
   
   setupControls();
   // setupCodec();
-    setupCodecs();
+  setupCodecs();
   setupAudio();
 
   canvas.Clear(Color::Black);

@@ -77,7 +77,7 @@ void setupCodecs()
 void selectAudioOutput(const uint8_t index)
 {
 #if defined(I2S_COUNT) and (I2S_COUNT>1)
-  // convert.setStream(speakers_out[index]);
+  convert.setStream(outs[index]);
   form.setIcon(0, index == 0);
   form.setIcon(1, index == 1);
 #endif

@@ -29,6 +29,16 @@ const std::vector<RadioStation> Playlist = {
   {"Smooth Jazz4",         "http://jazz.streeemer.com/listen/jazz/radio.aac"}
 };
 
+#ifndef I2S_COUNT
+# define I2S_COUNT 1
+#endif
+
+#ifndef I2S_DEFAULT_PORT
+# define I2S_DEFAULT_PORT 0
+#endif
+
+static uint8_t ActiveAudioPort = I2S_DEFAULT_PORT;
+
 #ifdef ARDUINO_ARCH_ESP32
   #include "AudioTools/AudioLibs/I2SCodecStream.h"
   I2SCodecStream outs[I2S_COUNT];
@@ -37,7 +47,7 @@ const std::vector<RadioStation> Playlist = {
 #else
   #include <iostream>
   #include "AudioTools/AudioLibs/PortAudioStream.h"
-  PortAudioStream speakers_out[I2S_COUNT];
+  PortAudioStream outs[I2S_COUNT];
   // File radio_in("./sound/file_example_MP3_700KB.mp3");
   // File stream_in("./sound/M1F1-int16WE-AFsp.wav");
 #endif
@@ -55,7 +65,7 @@ MultiOutput all_out;
 MultiOutput raw_out;
 
 // Equalizer3Bands eq(convert);
-NumberFormatConverterStream convert(outs[I2S_DEFAULT_PORT]); //speakers_out[I2S_DEFAULT]
+NumberFormatConverterStream convert(outs[ActiveAudioPort]); //speakers_out[I2S_DEFAULT]
 
 LogarithmicVolumeControl lvc(0.1);
 VolumeStream volume_out(convert);
@@ -124,12 +134,13 @@ void setupAudio(const int mode = 0)
   for (auto& out : outs) {
     auto out_config = out.defaultConfig(TX_MODE);
     out_config.copyFrom(info_out);
-
     if (!out.begin(out_config)) {
       LOGE("Failed to start I2S codec output");
       continue;;
     }
+  #ifdef ARDUINO_ARCH_ESP32
     out.setVolume(0.5f);
+  #endif
   }
 
   // output_streams_config(speakers_out, info_out, I2S_COUNT);

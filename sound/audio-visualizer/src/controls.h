@@ -115,7 +115,7 @@ void loopControls()
 	{
       auto value = encoder_right.readEncoder();
       LOGI("Volume: %ld", value);
-      setVolume(value);
+      setVolume(value/100.0);
 	}
   
   /* Mute control */

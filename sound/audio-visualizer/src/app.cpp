@@ -11,7 +11,7 @@ static LcdCanvas<Color> canvas(tft);
 
 #include "audio.h"
 #include "codecs.h"
-#include "codec_volume.h"
+#include "volume.h"
 #include "controls.h"
 
 void log_init()
@@ -44,7 +44,8 @@ void setup()
   
   setupControls();
   // setupCodec();
-  setupCodecs();
+  setupCodec();
+  setupVolume();
   setupAudio();
 
   canvas.Clear(Color::Black);

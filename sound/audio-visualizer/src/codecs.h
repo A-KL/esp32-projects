@@ -1,12 +1,10 @@
 #pragma once
 
+# if defined(ARDUINO_ARCH_ESP32)
+
 #include <AudioDriver.h>
 #include <AudioBoard.h>
 #include "StaticDriverPins.h"
-
-#ifndef I2S_DEFAULT_PORT
-#define I2S_DEFAULT_PORT 0
-#endif
 
 #define Q(x) #x
 #define QUOTE(x) Q(x)
@@ -57,7 +55,9 @@
 static StaticDriverPins pins[I2S_COUNT];
 static AudioBoard* audio_boards[I2S_COUNT];
 
-void setupCodecs() 
+#endif
+
+void setupCodec() 
 {
 # if defined(ARDUINO_ARCH_ESP32)
   AudioDriver* driver = &USE_PORT0_CODEC;
@@ -72,13 +72,4 @@ void setupCodecs()
       outs[i].setBoard(audio_boards[i]);
   }
 # endif
-}
-
-void selectAudioOutput(const uint8_t index)
-{
-#if defined(I2S_COUNT) and (I2S_COUNT>1)
-  convert.setStream(outs[index]);
-  form.setIcon(0, index == 0);
-  form.setIcon(1, index == 1);
-#endif
 }

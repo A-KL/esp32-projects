@@ -4,6 +4,11 @@
 
 #include "TrueType/NotoSans_Bold.h"
 
+#ifdef TFT_BL_LP5562
+#include <LP5562.h>
+LP5562 driver;
+#endif
+
 static LcdCanvas<Color> canvas(tft);
 
 void setupLog()
@@ -50,6 +55,10 @@ void please_stand_by(LcdCanvas<Color>& canvas)
 void setup() 
 {
   setupLog();
+
+  #ifdef TFT_BL_LP5562
+  driver.setRGBWBrightness(0, 0, 0, 255);
+  #endif
 
   canvas.Init(Color::White);
   canvas.LoadFont(NotoSans_Bold, sizeof(NotoSans_Bold));

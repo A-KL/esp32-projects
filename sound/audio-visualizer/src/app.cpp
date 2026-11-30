@@ -24,7 +24,7 @@ void log_init()
   Serial.setTxTimeoutMs(0);
   #endif
 #endif
-  AudioToolsLogger.begin(Serial, AudioToolsLogLevel::Info);
+  AudioToolsLogger.begin(Serial, AudioToolsLogLevel::Warning);
 }
 
 void setup() 

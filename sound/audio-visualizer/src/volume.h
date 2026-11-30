@@ -27,15 +27,18 @@ void setupVolume()
   }
 }
 
-void setCodecVolume(uint8_t port, float value)
+bool setCodecVolume(uint8_t port, float value)
 {
 #if defined(ARDUINO_ARCH_ESP32) // && defined(USE_CODEC_VOLUME)
  // TODO: check if volume ca nbe set via codec, otherwise use volume_out
-  volume_out.setVolume(1.0);
-  outs[port].setVolume(value);
+  if (volume_out.volume() != 1.0) {
+    volume_out.setVolume(1.0);
+  }
+  return outs[port].setVolume(value);
 #else 
   volume_out.setVolume(value);
 #endif
+  return true;
 }
 
 void setCodecMute(uint8_t port, bool muted)
@@ -69,14 +72,12 @@ void switchMuted(uint8_t port)
 // 0.0-1.0
 void setVolume(uint8_t port, float value) 
 {
-  // Update UI
-  auto dbs = (int)(value * 100) - 100;// (int)(value * 100 - 127.5);
-  form.volume.SetTextF("%ddb", dbs);
-
   codec_info[port].volume = value;
 
-  if (!codec_info[port].muted) {
-    setCodecVolume(port, codec_info[port].volume);
+  if (!codec_info[port].muted && setCodecVolume(port, value)) {
+    // Update UI
+    auto dbs = (int)(value * 100) - 100;// (int)(value * 100 - 127.5);
+    form.volume.SetTextF("%ddb", dbs); 
   }
 }
 
@@ -97,6 +98,8 @@ void setVolume(float value)
 
 void selectAudioOutput(const uint8_t port)
 {
+  
+
 #if defined(I2S_COUNT) and (I2S_COUNT>1)
   if (ActiveAudioPort == port) {
     return;
@@ -105,8 +108,8 @@ void selectAudioOutput(const uint8_t port)
   setVolume(port, outs[port].volume());
   convert.setStream(outs[port]);
   
-
-  form.setIcon(0, port == 0);
-  form.setIcon(1, port == 1);
+form.setIconOutput(port);
+  // form.setIcon(2, port == 0);
+  // form.setIcon(3, port == 1);
 #endif
 }

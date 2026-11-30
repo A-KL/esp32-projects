@@ -80,8 +80,8 @@ public:
         leftTextValue({ 24 + 246 + 10, 181, 25, 15 }, "1.0"),
         rightTextValue({ 24 + 246 + 10, 181 + 15 + 3, 25, 15 }, "1.0"),
 
-        quality({00, 0, 38, 18}, "000", Color::GoldenYellow, Color::GoldenYellow, Color::Black, 1),
-        encoder({37, 0, 38, 18}, "MP3", Color::Black, Color::GoldenYellow, Color::GoldenYellow, 0),
+        // quality({00, 0, 38, 18}, "000", Color::GoldenYellow, Color::GoldenYellow, Color::Black, 1),
+        // encoder({37, 0, 38, 18}, "MP3", Color::Black, Color::GoldenYellow, Color::GoldenYellow, 0),
 
         messageBox({40, 40, 250, 90}, Color(39, 46, 26)),
         messageBoxTitle({10, 10, 230, 20}, "WARNING", Color(120, 130, 100) /* Gray */, {0,0,0,0}, Color(39, 46, 26)),
@@ -109,11 +109,11 @@ public:
         Add(leftTextValue);
         Add(rightTextValue);
 
-        footer.Add(encoder);
-        footer.Add(quality);
-        // for (auto& icon : icons) {
-        //     footer.Add(icon);
-        // }
+        // footer.Add(encoder);
+        // footer.Add(quality);
+        for (auto& icon : icons) {
+            footer.Add(icon);
+        }
         
         Add(footer);
 
@@ -128,19 +128,32 @@ public:
     UVProgressOf<ushort> levelLeft;
     UVProgressOf<ushort> levelRight;
 
-    UILabel quality;
-    UILabel encoder;
+    // UILabel quality;
+    // UILabel encoder;
 
-    void setIcon(int index, bool state)
+    void setIcon(int index, bool state) 
     {
-        if (index < 0 || index >= icons_count){
+        if (index < 0 || index >= icons_count) {
             return;
         }
-
         auto color = state ? icons_state_on[index] : icons_state_off[index];
 
         icons[index].SetForeColor(color);
         icons[index].SetBorderColor(color);
+    }
+
+    void setIconText(const int index, const char* text) 
+    {
+        if (index < 0 || index >= icons_count){
+            return;
+        }
+        icons[index].SetText(text);
+    }
+
+    void setIconOutput(const uint8_t port)
+    {
+        setIcon(2, port == 0);
+        setIcon(3, port == 1);
     }
 
     void showMessage(const char* message) 
@@ -170,10 +183,12 @@ private:
     UILabel messageBoxText;
 
     UILabel icons[6] {
-        {{ 00,                                         0, 50, 18 }, "SPKR", Color::Gray, Color::Gray, 2},
-        {{ 50 + 2,                                     0, 50, 18 }, "HDPH", Color::Gray, Color::Gray, 2},
-        {{ 50 + 2 + 50 + 2,                            0, 42, 18 }, "RDS",  Color::Gray, Color::Gray, 2},
-        {{ 50 + 2 + 50 + 2 + 42 + 2,                   0, 50, 18 }, "LINE", Color::Gray, Color::Gray, 2},
+        {{ 00,                                         0, 38, 18 }, "000", Color::GoldenYellow, Color::GoldenYellow, Color::Black, 1},
+        {{ 38 - 1,                                     0, 38, 18 }, "MP3", Color::Black, Color::GoldenYellow, Color::GoldenYellow, 0},
+
+        {{ 38 + 1 + 38 + 1,                            0, 38, 18 }, "AMP", Color::Gray, Color::Gray, Color::Black, 1},
+        {{ 38 - 0 + 38 + 1 + 38 + 1,                   0, 38, 18 }, "DAC", Color::Gray, Color::Gray, Color::Black, 1},
+
         {{ 50 + 2 + 50 + 2 + 42 + 2 + 50 + 2,          0, 50, 18 }, "USB",  Color::Gray, Color::Gray, 2},
         {{ 50 + 2 + 50 + 2 + 42 + 2 + 50 + 2 + 50 + 2, 0, 50, 18 }, "MUTE", Color::Gray, Color::Gray, 2}
     };
@@ -182,10 +197,10 @@ private:
         Color::Orange,
         Color::Green,
 
-        Color::Purple,
-        Color::LightBlue,
+        Color::LightGray,
+        Color::LightGray,
+
         Color::Orange,
-        
         Color::Red,
     };
 

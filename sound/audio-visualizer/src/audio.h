@@ -106,11 +106,14 @@ void showRadioInfo(URLStream& stream)
   form.track.SetText(stream.getReplyHeader("icy-name"));
 
   auto content_type = stream.getReplyHeader("content-type");
-  form.encoder.SetText(media_types[std::string(content_type)].c_str());
+
+  form.setIconText(1, media_types[std::string(content_type)].c_str());
+  // form.encoder.SetText(media_types[std::string(content_type)].c_str());
 
   auto bitrate1 = stream.getReplyHeader("icy-br");
   auto bitrate2 = stream.getReplyHeader("icy-bitrate");
-  form.quality.SetText(bitrate1 == nullptr ? bitrate2 : bitrate1);
+  //form.quality.SetText(bitrate1 == nullptr ? bitrate2 : bitrate1);
+  form.setIconText(0, bitrate1 == nullptr ? bitrate2 : bitrate1);
 }
 
 // 0 = radio
@@ -134,17 +137,22 @@ void setupAudio(const int mode = 0)
   for (auto& out : outs) {
     auto out_config = out.defaultConfig(TX_MODE);
     out_config.copyFrom(info_out);
+    
     if (!out.begin(out_config)) {
-      LOGE("Failed to start I2S codec output");
-      continue;;
+      log_e("Failed to start I2S codec output");
+      continue;
     }
+    delay(20);
   #ifdef ARDUINO_ARCH_ESP32
-    out.setVolume(0.5f);
+    if (!out.setVolume(0.5f)) {
+      log_e("Failed to set I2S codec volume");
+    }
+    delay(20);
   #endif
   }
-
+  form.setIconOutput(I2S_DEFAULT_PORT);
   // output_streams_config(speakers_out, info_out, I2S_COUNT);
-  // selectAudioOutput(I2S_DEFAULT);
+  // selectAudioOutput(I2S_DEFAULT_PORT);
 
   // Out - EQ
   // cfg_eq = eq.defaultConfig();

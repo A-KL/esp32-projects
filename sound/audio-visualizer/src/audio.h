@@ -107,12 +107,12 @@ void showRadioInfo(URLStream& stream)
 
   auto content_type = stream.getReplyHeader("content-type");
 
-  form.setIconText(1, media_types[std::string(content_type)].c_str());
-  // form.encoder.SetText(media_types[std::string(content_type)].c_str());
+  auto codec = media_types[std::string(content_type)].c_str();
+  form.setIconText(1, codec);
 
   auto bitrate1 = stream.getReplyHeader("icy-br");
   auto bitrate2 = stream.getReplyHeader("icy-bitrate");
-  //form.quality.SetText(bitrate1 == nullptr ? bitrate2 : bitrate1);
+  log_w("Stream info | Bitrate: %s | Codec: %s", bitrate1 == nullptr ? bitrate2 : bitrate1, codec);
   form.setIconText(0, bitrate1 == nullptr ? bitrate2 : bitrate1);
 }
 
@@ -142,13 +142,7 @@ void setupAudio(const int mode = 0)
       log_e("Failed to start I2S codec output");
       continue;
     }
-    delay(20);
-  #ifdef ARDUINO_ARCH_ESP32
-    if (!out.setVolume(0.5f)) {
-      log_e("Failed to set I2S codec volume");
-    }
-    delay(20);
-  #endif
+  // #endif
   }
   form.setIconOutput(I2S_DEFAULT_PORT);
   // output_streams_config(speakers_out, info_out, I2S_COUNT);

@@ -14,26 +14,6 @@
 #define ES9018K2M_VOLUME2      0x10  /* Usually selected for the Right Channel */
 #define ES9018K2M_INPUT_CONFIG 0x01 /* Input Configuration */
 
-struct es9018_handle_t {
-  const uint8_t chip_id = 0x00;
-  uint8_t address = ES9018K2M_I2C_ADDRESS;
-  uint8_t general_settings = 0x80;
-  uint8_t volume_left = 0x00;
-  uint8_t volume_right = 0x00;
-  uint8_t input_config = 0x8C;
-
-  uint8_t bps() const {
-    switch (input_config & 0xC0) {
-        case 0x00: return 16;
-        case 0x80: return 32;
-        case 0x40: return 24;
-        default:   return 0;
-      }
-  }
-  // void bps(uint8_t bps) const {
-
-  // }
-};
 
 bool i2c_read(TwoWire& i2c, const uint8_t address, const uint8_t reg, uint8_t& value) 
 {
@@ -187,6 +167,5 @@ bool ES9018K2M_init(es9018_handle_t& handle)
   }
   log_e("Reg: %d = %d\n", ES9018K2M_INPUT_CONFIG, res);
 
-// volumeDac(200);
   return true;
 }

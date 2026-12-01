@@ -4,11 +4,11 @@
 
 constexpr float PLATFORM_INIT_VOLUME = 70;
 
-static es9018_handle_t codec = nullptr;
+static es9018_handle_t codec_es9018k2m;
 
-static esp_err_t codec_es9018k2m_init(int16_t volume, int32_t sample_rate)
+static esp_err_t codec_es9018k2m_init(int16_t volume = 0.5, int32_t sample_rate = 44100)
 {
-  ESP_RETURN_ON_FALSE(ES9018K2M_init(codec), ESP_FAIL, "ES9018K2M", "Init failed");
+  ESP_RETURN_ON_FALSE(ES9018K2M_init(codec_es9018k2m), ESP_FAIL, "ES9018K2M", "Init failed");
 
 //   const es8311_clock_config_t clock = {
 //     .mclk_inverted = false,
@@ -22,18 +22,18 @@ static esp_err_t codec_es9018k2m_init(int16_t volume, int32_t sample_rate)
 //   ESP_RETURN_ON_ERROR(es8311_sample_frequency_config(codec, clock.mclk_frequency, clock.sample_frequency), "ES8311", "sample frequency failed");
 //   ESP_RETURN_ON_ERROR(es8311_microphone_config(codec, false), "ES8311", "disable microphone failed");
   
-  return ES9018K2M_set_volume(codec, volume);
+  return ES9018K2M_set_volume(codec_es9018k2m, volume) == ESP_OK;
 }
 
-// static esp_err_t codec_mute(bool mute)
-// {
-//   return ES9018K2M_set_mute(mute);
-// }
+static bool codec_es9018k2m_mute(bool mute)
+{
+  return ES9018K2M_set_mute(codec_es9018k2m, mute) == ESP_OK;
+}
 
-// static esp_err_t codec_volume(float volume)
-// {
-//   return es8311_voice_volume_set(codec, 100 * constrain(volume, 0.0f, 1.0f), nullptr);
-// }
+static bool codec_es9018k2m_volume(float volume)
+{
+  return ES9018K2M_set_volume(codec_es9018k2m, 100 * constrain(volume, 0.0f, 1.0f)) == ESP_OK;
+}
 
 // static esp_err_t codec_volume_percentage(int16_t volume)
 // {

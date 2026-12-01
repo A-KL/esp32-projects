@@ -28,6 +28,8 @@ void setRadioStation(int station)
   // form.track.SetText(radio_in.getTitle());
   form.track.SetText(radio_in.getReplyHeader("icy-name"));
   form.track.SetForeColor(radio_in.getSelected() == desired_radio_station ? Color::White : Color::Gray);
+
+  showRadioInfo(radio_in);
 }
 
 void loopChangeRadio()

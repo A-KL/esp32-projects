@@ -5,6 +5,7 @@
 #include "Platforms/API_I2C.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdint.h>
 
 namespace audio_driver {
@@ -86,14 +87,17 @@ class ES9018 {
     return stop(mode);
   }
 
-  /// Volume is 0-100 percent. ES9018 uses 0.5 dB attenuation steps.
+  /// Volume is 0-100 percent, mapped logarithmically to 0.5 dB steps.
   error_t setVoiceVolume(int volume) {
     if (i2c_handle == nullptr) return RESULT_FAIL;
     volume = limitVolume(volume);
 
-    // 255 register steps span 127.5 dB (0.5 dB per step).
-    uint8_t attenuation = static_cast<uint8_t>(
-        ((100 - volume) * 255 + 50) / 100);
+    uint8_t attenuation = 0xFF;
+    if (volume > 0) {
+      const float gain = static_cast<float>(volume) / 100.0f;
+      attenuation =
+          static_cast<uint8_t>(-40.0f * log10f(gain) + 0.5f);
+    }
 
     error_t ret = writeReg(ES9018_VOLUME1, attenuation);
     ret |= writeReg(ES9018_VOLUME2, attenuation);
@@ -108,12 +112,15 @@ class ES9018 {
       return RESULT_FAIL;
     }
 
-    int attenuation = (reg * 100 + 127) / 255;
-    *volume = limitVolume(100 - attenuation);
+    const float gain = powf(10.0f, -static_cast<float>(reg) / 40.0f);
+    *volume = limitVolume(static_cast<int>(gain * 100.0f + 0.5f));
+
+    AD_LOGE("GET: res:%d, volume:%d", reg, *volume);
     return RESULT_OK;
   }
 
   error_t setVoiceMute(bool enable) {
+    AD_LOGD("setVoiceMute volume:%d", enable);
     if (i2c_handle == nullptr) return RESULT_FAIL;
 
     int reg = readReg(ES9018_GENERAL);
@@ -124,7 +131,7 @@ class ES9018 {
     return writeReg(ES9018_GENERAL, general);
   }
 
-  error_t getVoiceMute(int* mute) {
+  error_t getVoiceMute(int* mute) {   
     if (mute == nullptr || i2c_handle == nullptr) return RESULT_FAIL;
     int reg = readReg(ES9018_GENERAL);
     if (reg < 0) return RESULT_FAIL;

@@ -38,6 +38,8 @@ public:
 		{
 			_display->setRotation(_display->getRotation() ^ 1);
 		}
+	#else
+		_display->setRotation(TFT_ROTATION);
 	#endif
 
 		_display->startWrite();

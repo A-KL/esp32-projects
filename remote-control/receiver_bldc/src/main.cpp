@@ -99,7 +99,7 @@ void loop()
   static auto left = left_value.update();
   static auto right = right_value.update();
 
-  log_i("Speed:\t%d\t%d", left, right);
+  log_i("Actual speed:\t%d\t%d", left, right);
 
   delay(50);
 

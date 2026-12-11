@@ -9,6 +9,9 @@
 
 #define INPUT_PS_DEAD_ZONE  15
 
+#define Q(x) #x
+#define QUOTE(x) Q(x)
+
 typedef void(*ps_data_event_t)(int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t);
 typedef void(*ps_connection_event_t)();
 
@@ -107,12 +110,12 @@ void ps3_on_data_received()
 
 inline void ps_init() 
 {
-#ifdef HAS_BLUETOOTH
+#if defined(HAS_BLUETOOTH) && defined(INPUT_PS3_CONTROLLER_MAC)
     Ps3.attach(ps3_on_data_received);
     Ps3.attachOnConnect(ps3_on_connect);
     Ps3.attachOnDisconnect(ps3_on_disconnect);
 
-    if (Ps3.begin(ps_controller_mac)) {
+    if (Ps3.begin(QUOTE(INPUT_PS3_CONTROLLER_MAC))) {
         log_i("Ps3 initialization...OK");
     }   
     else {
@@ -122,8 +125,6 @@ inline void ps_init()
    // queue_init(ps_input_queue);
 #endif
 }
-
-
 
 uint8_t ps_receive(int16_t* outputs)
 {

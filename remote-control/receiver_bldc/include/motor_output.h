@@ -6,8 +6,8 @@ class motor_driver_t
     motor_driver_t(
       const int16_t pin_direction, 
       const int16_t pin_en, 
-      const int16_t pin_brake,
-      const int16_t pin_stop,
+      const int16_t pin_brake=-1,
+      const int16_t pin_stop=-1,
       const uint64_t frequency = 10000, 
       const uint16_t resolution = 10, 
       const uint16_t dead_zone = 10)
@@ -26,12 +26,14 @@ class motor_driver_t
         _pin_en_ch = _channels++;
       }
 
-      // ledcSetup(_pin_en_ch, _frequency, );
-      ledcAttachChannel(_pin_en, _frequency, _resolution, _pin_en_ch);   
+      ledcSetup(_pin_en_ch, _frequency, _resolution);
+      ledcAttachPin(_pin_en, _pin_en_ch);
+      // ledcAttachChannel(_pin_en, _frequency, _resolution, _pin_en_ch);
 
       pinMode(_pin_direction, OUTPUT);
-      // pinMode(_pin_brake, OUTPUT);
-      // pinMode(_pin_stop, OUTPUT);
+
+      if (_pin_brake >= 0) pinMode(_pin_brake, OUTPUT);
+      if (_pin_stop >= 0) pinMode(_pin_stop, OUTPUT);
 
       return *this;
     }

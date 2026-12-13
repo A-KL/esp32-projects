@@ -47,7 +47,7 @@
 
 #define MOTOR0_PWM_FQ 15000UL
 
-#define MOTOR0_ROT   13 // FG
+#define MOTOR1_ROT   13 // FG
 
 #define MOTOR1_DIR   12 // CW
 #define MOTOR1_EN    14 // VSP

@@ -48,7 +48,7 @@ class StaticDriverPins : public DriverDeviceInfo {
       #ifdef I2S_WS
       // add i2s pins: mclk, bck, ws, data_out, data_in
       addI2S(PinFunction::CODEC, I2S_MCK, I2S_BCK, I2S_WS, I2S_SD, I2S_SD_IN, port);
-      #elifdef I2S_0_WS
+      #elif defined(I2S_0_WS)
         addI2S(PinFunction::CODEC, I2S_0_MCK, I2S_0_BCK, I2S_0_WS, I2S_0_SD, I2S_0_SD_IN, port);
       #endif
     } else if (port == 1) {

@@ -122,7 +122,7 @@ void setup()
   ps_attach(on_ps3_input, on_ps3_lost);
   ps_init();
 
-  motor_left.init();
+  motor_left.init().invert(true);
   motor_right.init();
 #else
   write(100, 100);

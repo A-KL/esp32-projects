@@ -49,6 +49,11 @@ class motor_driver_t
         digitalWrite(_pin_brake, brake);
     }
 
+    void invert(bool invert) 
+    {
+      _inverted = invert;
+    }
+
     void write(int16_t speed) const
     {
         if (near_zero(speed)) 
@@ -57,13 +62,14 @@ class motor_driver_t
         }
         else 
         {
-          digitalWrite(_pin_direction, speed > 0 ? HIGH : LOW);
+          digitalWrite(_pin_direction, speed > 0 ? !_inverted : _inverted);
           ledcWrite(_pin_en_ch, abs(speed));
         }
     }
 
   private:
     bool _stop = false;
+    bool _inverted = false;
 
     static uint8_t _channels;
 

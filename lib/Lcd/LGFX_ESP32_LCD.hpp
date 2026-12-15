@@ -187,6 +187,14 @@ public:
 
       // * The following setting values ​​are general initial values ​​for each panel, so please comment out any unknown items and try them.
 
+      auto invert_color = false;
+
+      #if defined(TFT_INVERSION_ON)
+      invert_color = true;
+      #elif defined(TFT_INVERSION_OFF)
+      invert_color = false;
+      #endif
+
       cfg.panel_width      = TFT_WIDTH;  // actual visible width
       cfg.panel_height     = TFT_HEIGHT;  // actual visible height
       cfg.offset_x         =     0;  // Panel offset amount in X direction
@@ -195,7 +203,7 @@ public:
       cfg.dummy_read_pixel =     8;  // Number of dummy read bits before pixel read
       cfg.dummy_read_bits  =     1;  // Number of dummy read bits before non-pixel data read
       cfg.readable         = false;  // Data can be read set to true
-      cfg.invert           = false;  // if panel light and dark are inverted set to true
+      cfg.invert           = invert_color;  // if panel light and dark are inverted set to true
       cfg.rgb_order        = false;  // if panel red and blue are reversed set to true
       cfg.dlen_16bit       = false;  // Set to true for panels that transmit data length in 16-bit units with 16-bit parallel or SPI
       cfg.bus_shared       = false;  // If the bus is shared with the SD card, set to true (bus control with drawJpgFile etc.)

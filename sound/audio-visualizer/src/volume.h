@@ -131,7 +131,5 @@ void selectAudioOutput(const uint8_t port)
   convert.setStream(outs[port]);
   
   form.setIconOutput(port);
-  // form.setIcon(2, port == 0);
-  // form.setIcon(3, port == 1);
 #endif
 }

@@ -42,14 +42,14 @@ static uint8_t ActiveAudioPort = I2S_DEFAULT_PORT;
 #ifdef ARDUINO_ARCH_ESP32
   #include "AudioTools/AudioLibs/I2SCodecStream.h"
   I2SCodecStream outs[I2S_COUNT];
-  // I2SStream speakers_out[I2S_COUNT];
-  // I2SStream stream_in;
+  I2SStream stream_in;
 #else
   #include <iostream>
   #include "AudioTools/AudioLibs/PortAudioStream.h"
+  #include "AudioTools/Disk/FileSystem.h"
+
   PortAudioStream outs[I2S_COUNT];
-  // File radio_in("./sound/file_example_MP3_700KB.mp3");
-  // File stream_in("./sound/M1F1-int16WE-AFsp.wav");
+  File stream_in("./sound/M1F1-int16WE-AFsp.wav");
 #endif
 
 AudioInfo info_in(44100, 2, 16);
@@ -77,8 +77,7 @@ MultiDecoder multi;
 
 EncodedAudioStream decoder(&all_out, &multi);
 
-StreamCopy copier(raw_out, radio_in); // Radio
-// StreamCopy copier; //(all_out, stream_in); // USB
+StreamCopy copier;
 
 void onFFTResult(AudioFFTBase &fft) 
 {
@@ -116,6 +115,21 @@ void showRadioInfo(URLStream& stream)
   form.setIconText(0, bitrate1 == nullptr ? bitrate2 : bitrate1);
 }
 
+void setInput(int mode = 0)
+{
+  copier.setActive(false);
+
+  if (mode == 0) { 
+    copier.begin(raw_out, radio_in); // Radio  
+  } else {
+    copier.begin(all_out, stream_in); // I2SStream Full Duplex
+  }
+  
+  copier.setActive(true);
+
+  form.setIconInput(mode);
+}
+
 // 0 = radio
 // 1 = i2s
 void setupAudio(const int mode = 0)
@@ -142,7 +156,6 @@ void setupAudio(const int mode = 0)
       log_e("Failed to start I2S codec output");
       continue;
     }
-  // #endif
   }
   form.setIconOutput(I2S_DEFAULT_PORT);
   form.setIconInput(0);
@@ -189,14 +202,7 @@ void setupAudio(const int mode = 0)
   all_out.add(fft_out);
   all_out.begin();
 
-  // Copier - Start
-  // copier.setActive(false);
-  // if (mode == 0) { 
-  //   copier.begin(raw_out, radio_in); // Radio
-  // } else {
-  //   // copier.begin(all_out, speakers_out); // I2SStream Full Duplex
-  // }
-  // copier.setActive(true);
+  setInput(0);
 }
 
 void loopAudio()

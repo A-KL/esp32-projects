@@ -145,6 +145,7 @@ void setupAudio(const int mode = 0)
   // #endif
   }
   form.setIconOutput(I2S_DEFAULT_PORT);
+  form.setIconInput(0);
   // output_streams_config(speakers_out, info_out, I2S_COUNT);
   // selectAudioOutput(I2S_DEFAULT_PORT);
 

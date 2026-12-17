@@ -54,8 +54,8 @@
 #define MOTOR1_BRAKE -1
 #define MOTOR1_STOP  -1
 
-static const int Power_Min = -255;
-static const int Power_Max = 255;
+static const int Power_Min = -255 * INPUT_MOTOR_MAX_LIMIT;
+static const int Power_Max = 255 * INPUT_MOTOR_MAX_LIMIT;
 static const int Dead_Zone = 20;
 
 static rampInt left_value;
@@ -109,6 +109,9 @@ void setup()
 {
 #if ARDUINO
   Serial.begin(115200);
+
+  motor_left.init().invert(true);
+  motor_right.init();
 #endif
 
   delay(1000);
@@ -121,9 +124,6 @@ void setup()
 #ifdef ARDUINO
   ps_attach(on_ps3_input, on_ps3_lost);
   ps_init();
-
-  motor_left.init().invert(true);
-  motor_right.init();
 #else
   write(100, 100);
 #endif

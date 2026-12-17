@@ -73,7 +73,7 @@ bool setMuted(uint8_t port, bool muted)
 
   if (setCodecMute(port, codec_info[port].muted)) {
     form.volume.SetForeColor(codec_info[port].muted ? Color::Gray : Color::White);
-    form.setIcon(5, codec_info[port].muted);
+    form.setMutedIcon(codec_info[port].muted);
     return true;
   }
   return false;

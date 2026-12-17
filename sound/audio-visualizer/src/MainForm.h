@@ -128,20 +128,6 @@ public:
     UVProgressOf<ushort> levelLeft;
     UVProgressOf<ushort> levelRight;
 
-    // UILabel quality;
-    // UILabel encoder;
-
-    void setIcon(int index, bool state) 
-    {
-        if (index < 0 || index >= icons_count) {
-            return;
-        }
-        auto color = state ? icons_state_on[index] : icons_state_off[index];
-
-        icons[index].SetForeColor(color);
-        icons[index].SetBorderColor(color);
-    }
-
     void setIconText(const int index, const char* text) 
     {
         if (index < 0 || index >= icons_count){
@@ -154,6 +140,18 @@ public:
     {
         setIcon(2, port == 0);
         setIcon(3, port == 1);
+    }
+
+    void setIconInput(const uint8_t port)
+    {
+        setIcon(4, port == 0);
+        setIcon(5, port == 1);
+    }
+
+
+    void setMutedIcon(bool state)
+    {
+        setIcon(6, state);
     }
 
     void showMessage(const char* message) 
@@ -182,29 +180,34 @@ private:
     UILabel messageBoxTitle;
     UILabel messageBoxText;
 
-    UILabel icons[6] {
-        {{ 00,                                         0, 38, 18 }, "000", Color::GoldenYellow, Color::GoldenYellow, Color::Black, 1},
-        {{ 38 - 1,                                     0, 38, 18 }, "MP3", Color::Black, Color::GoldenYellow, Color::GoldenYellow, 0},
+    UILabel icons[7] {
+        {{ 38 * 0,          0, 38, 18 }, "000", Color::GoldenYellow, Color::GoldenYellow, Color::Black, 1},
+        {{ 38 * 1 - 1,      0, 38, 18 }, "MP3", Color::Black, Color::GoldenYellow, Color::GoldenYellow, 0},
 
-        {{ 38 + 1 + 38 + 1,                            0, 38, 18 }, "AMP", Color::Gray, Color::Gray, Color::Black, 1},
-        {{ 38 - 0 + 38 + 1 + 38 + 1,                   0, 38, 18 }, "DAC", Color::Gray, Color::Gray, Color::Black, 1},
+        {{ 38 * 2 + 2,      0, 38, 18 }, "AMP", Color::Gray, Color::Gray, Color::Black, 1},
+        {{ 38 * 3 + 3,      0, 38, 18 }, "DAC", Color::Gray, Color::Gray, Color::Black, 1},
 
-        {{ 50 + 2 + 50 + 2 + 42 + 2 + 50 + 2,          0, 50, 18 }, "USB",  Color::Gray, Color::Gray, 2},
-        {{ 50 + 2 + 50 + 2 + 42 + 2 + 50 + 2 + 50 + 2, 0, 50, 18 }, "MUTE", Color::Gray, Color::Gray, 2}
+        {{ 38 * 4 + 6,      0, 38, 18 }, "RDS",  Color::Gray, Color::Gray, 1},
+        {{ 38 * 5 + 7,      0, 38, 18 }, "USB",  Color::Gray, Color::Gray, 1},
+
+        {{ 38 * 6 + 9,      0, 46, 18 }, "MUTE", Color::Gray, Color::Gray, 1}
     };
 
-    const Color icons_state_on[6] {
+    const Color icons_state_on[7] {
         Color::Orange,
         Color::Green,
 
         Color::LightGray,
         Color::LightGray,
 
-        Color::Orange,
+        Color::LightGray,
+        Color::LightGray,
+
         Color::Red,
     };
 
-    const Color icons_state_off[6] {
+    const Color icons_state_off[7] {
+        Color::Gray,
         Color::Gray,
         Color::Gray,
         Color::Gray,
@@ -214,4 +217,15 @@ private:
     };
 
     const int icons_count = sizeof(icons) / sizeof(icons[0]);
+
+    void setIcon(int index, bool state) 
+    {
+        if (index < 0 || index >= icons_count) {
+            return;
+        }
+        auto color = state ? icons_state_on[index] : icons_state_off[index];
+
+        icons[index].SetForeColor(color);
+        icons[index].SetBorderColor(color);
+    }
 };

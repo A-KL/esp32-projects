@@ -118,8 +118,6 @@ bool setVolume(float value)
   return setVolume(ActiveAudioPort, value);
 }
 
-// Other
-
 void selectAudioOutput(const uint8_t port)
 {
 #if defined(I2S_COUNT) and (I2S_COUNT>1)

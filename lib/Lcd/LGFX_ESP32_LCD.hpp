@@ -233,16 +233,17 @@ public:
 
 //*
     { // Set backlight control.  (delete if not necessary)
-
+    #if defined(TFT_BLK) and (TFT_BLK > 0)
       auto cfg   = _light_instance.config(); // Get the structure for backlight configuration.
 
-      cfg.pin_bl = TFT_BLK;         // pin number to which the backlight is connected 
-      cfg.invert = false;           // true to invert the brightness of the backlight
-      cfg.freq   = 400;             // Backlight PWM frequency
+      cfg.pin_bl      = TFT_BLK;    // pin number to which the backlight is connected 
+      cfg.invert      = false;      // true to invert the brightness of the backlight
+      cfg.freq        = 400;        // Backlight PWM frequency
       cfg.pwm_channel = 15;         // PWM channel number to use
 
       _light_instance.config(cfg);
       _panel_instance.setLight(&_light_instance); // Sets the backlight to the panel.
+    #endif
     }
 //
     { // Configure settings for touch screen control.  (delete if not necessary)

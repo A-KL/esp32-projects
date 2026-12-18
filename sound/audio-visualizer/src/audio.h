@@ -115,28 +115,40 @@ void showRadioInfo(URLStream& stream)
   form.setIconText(0, bitrate1 == nullptr ? bitrate2 : bitrate1);
 }
 
-void setInput(int mode = 0)
+void selectAudioInput(const uint8_t mode = 0)
 {
   copier.setActive(false);
 
   if (mode == 0) { 
+    if (!radio_in) return;
     copier.begin(raw_out, radio_in); // Radio  
   } else {
-    copier.begin(all_out, stream_in); // I2SStream Full Duplex
+    if (!stream_in) return;
+    copier.begin(all_out, stream_in);
   }
-  
+
   copier.setActive(true);
 
   form.setIconInput(mode);
 }
 
-// 0 = radio
-// 1 = i2s
-void setupAudio(const int mode = 0)
+void setupAudio()
 {
   // Input: File or stream
   radio_in.begin(1);
   showRadioInfo(radio_in);
+
+  // Input: I2S
+#if defined(ARDUINO_ARCH_ESP32) and defined(I2S_IN_WS)
+  auto config = stream_in.defaultConfig(RX_MODE);
+  config.copyFrom(to);
+  config.port_no = 2;
+  config.pin_ws = I2S_IN_WS;
+  config.pin_bck = I2S_IN_BCK;
+  config.pin_data = I2S_IN_SD;
+  config.is_master = false;
+  config.begin(config);
+#endif
 
   // Decoder
   multi.addDecoder(mp3, "audio/mpeg");
@@ -202,7 +214,7 @@ void setupAudio(const int mode = 0)
   all_out.add(fft_out);
   all_out.begin();
 
-  setInput(0);
+  selectAudioInput(0);
 }
 
 void loopAudio()

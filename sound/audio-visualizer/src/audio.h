@@ -29,6 +29,14 @@ const std::vector<RadioStation> Playlist = {
   {"Smooth Jazz4",         "http://jazz.streeemer.com/listen/jazz/radio.aac"}
 };
 
+#ifndef RADIO_DEFAULT_CH
+# define RADIO_DEFAULT_CH 1
+#endif
+
+#ifndef RADIO_DEFAULT_CH
+# define RADIO_DEFAULT_CH 1
+#endif
+
 #ifndef I2S_COUNT
 # define I2S_COUNT 1
 #endif
@@ -36,8 +44,6 @@ const std::vector<RadioStation> Playlist = {
 #ifndef I2S_DEFAULT_PORT
 # define I2S_DEFAULT_PORT 0
 #endif
-
-static uint8_t ActiveAudioPort = I2S_DEFAULT_PORT;
 
 #ifdef ARDUINO_ARCH_ESP32
   #include "AudioTools/AudioLibs/I2SCodecStream.h"
@@ -51,6 +57,8 @@ static uint8_t ActiveAudioPort = I2S_DEFAULT_PORT;
   PortAudioStream outs[I2S_COUNT];
   File stream_in("./sound/M1F1-int16WE-AFsp.wav");
 #endif
+
+uint8_t ActiveAudioPort = I2S_DEFAULT_PORT;
 
 AudioInfo info_in(44100, 2, 16);
 AudioInfo info_out(44100, 2, 16);
@@ -135,7 +143,7 @@ void selectAudioInput(const uint8_t mode = 0)
 void setupAudio()
 {
   // Input: File or stream
-  radio_in.begin(1);
+  radio_in.begin(RADIO_DEFAULT_CH);
   showRadioInfo(radio_in);
 
   // Input: I2S

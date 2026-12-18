@@ -154,7 +154,12 @@ void setupAudio()
   config.pin_ws = I2S_IN_WS;
   config.pin_bck = I2S_IN_BCK;
   config.pin_data = I2S_IN_SD;
-  config.is_master = false;
+#ifdef I2S_IN_MCK
+  config.pin_mck = I2S_IN_MCK;
+#endif
+#ifdef I2S_IN_MASTER
+  config.is_master = I2S_IN_MASTER;
+#endif
   config.begin(config);
 #endif
 

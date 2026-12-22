@@ -1,7 +1,7 @@
 #pragma once
 
-#include <WiFi.h>
 #include <WebServer.h>
+#include <WebSocketsServer.h>
 #include <LittleFS.h>
 
 // Contents of data/ are uploaded to the flash filesystem ("Upload Filesystem Image"),
@@ -9,27 +9,25 @@
 static const char *WWW_ROOT = "/wwwroot/";
 
 WebServer server(80);
+WebSocketsServer webSocket(81);
 
-static void setupWiFi()
+static void onWebSocketEvent(uint8_t client, WStype_t type, uint8_t *payload, size_t length)
 {
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-  log_i("WiFi [Connecting '%s']", WIFI_SSID);
-
-  int attempts = 0;
-  while (WiFi.status() != WL_CONNECTED)
+  switch (type)
   {
-    delay(500);
-    if (++attempts > 40)
-    {
-      log_e("WiFi [Failed. Reboot in 1s]");
-      delay(1000);
-      ESP.restart();
-    }
+    case WStype_CONNECTED:
+      log_i("WebSocket #%u connected from %s", client, webSocket.remoteIP(client).toString().c_str());
+      break;
+    case WStype_DISCONNECTED:
+      log_i("WebSocket #%u disconnected", client);
+      break;
+    case WStype_TEXT:
+      // Joystick state as JSON: {"axes":[...],"buttons":[...]}
+      log_i("Joystick #%u: %.*s", client, (int)length, (const char *)payload);
+      break;
+    default:
+      break;
   }
-
-  log_i("WiFi [OK] http://%s", WiFi.localIP().toString().c_str());
 }
 
 static void setupWebServer()
@@ -43,10 +41,15 @@ static void setupWebServer()
 
   server.begin();
   log_i("HTTP server started");
+
+  webSocket.begin();
+  webSocket.onEvent(onWebSocketEvent);
+  log_i("WebSocket server started on port 81");
 }
 
 static void loopWebServer()
 {
   server.handleClient();
+  webSocket.loop();
   delay(1);
 }

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32-P4 Joystick</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; background: #111; color: #eee; }
+    .status { margin-bottom: 1rem; }
+    .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: #c33; margin-right: .4rem; }
+    .dot.on { background: #3c3; }
+    .axes { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+    .axis { width: 12rem; }
+    .bar { height: .6rem; background: #333; position: relative; border-radius: .3rem; }
+    .bar > div { position: absolute; top: 0; bottom: 0; left: 50%; background: #4af; border-radius: .3rem; }
+    .buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .btn { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #333; display: flex; align-items: center; justify-content: center; font-size: .8rem; }
+    .btn.on { background: #4af; color: #000; }
+  </style>
+</head>
+<body>
+  <h1>ESP32-P4 Joystick</h1>
+  <div class="status"><span id="wsDot" class="dot"></span>WebSocket: <span id="wsState">disconnected</span></div>
+  <div class="status"><span id="padDot" class="dot"></span>Gamepad: <span id="padName">none. Connect one and press any button</span></div>
+  <div id="axes" class="axes"></div>
+  <div id="buttons" class="buttons"></div>
+
+  <script>
+    const WS_URL = `ws://${location.hostname || '192.168.4.1'}:81/`;
+    const SEND_INTERVAL_MS = 50;   // max 20 updates per second
+    const DEADZONE = 0.05;
+
+    let ws = null;
+    let lastSent = '';
+    let lastSendTime = 0;
+
+    function setWsState(connected, text) {
+      document.getElementById('wsDot').classList.toggle('on', connected);
+      document.getElementById('wsState').textContent = text;
+    }
+
+    function connectWs() {
+      ws = new WebSocket(WS_URL);
+      ws.onopen = () => { setWsState(true, 'connected'); lastSent = ''; };
+      ws.onclose = () => { setWsState(false, 'disconnected, retrying...'); setTimeout(connectWs, 1000); };
+      ws.onerror = () => ws.close();
+    }
+
+    function readPad() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const p of pads) if (p && p.connected) return p;
+      return null;
+    }
+
+    function round(v) {
+      if (Math.abs(v) < DEADZONE) return 0;
+      return Math.round(v * 100) / 100;
+    }
+
+    function render(pad, axes, buttons) {
+      document.getElementById('padDot').classList.toggle('on', !!pad);
+      document.getElementById('padName').textContent = pad ? pad.id : 'none. Connect one and press any button';
+
+      const axesEl = document.getElementById('axes');
+      if (axesEl.children.length !== axes.length) {
+        axesEl.innerHTML = axes.map((_, i) =>
+          `<div class="axis">Axis ${i}: <span></span><div class="bar"><div></div></div></div>`).join('');
+      }
+      axes.forEach((v, i) => {
+        const el = axesEl.children[i];
+        el.querySelector('span').textContent = v.toFixed(2);
+        const fill = el.querySelector('.bar > div');
+        fill.style.left = (v < 0 ? 50 + v * 50 : 50) + '%';
+        fill.style.width = Math.abs(v) * 50 + '%';
+      });
+
+      const btnEl = document.getElementById('buttons');
+      if (btnEl.children.length !== buttons.length) {
+        btnEl.innerHTML = buttons.map((_, i) => `<div class="btn">${i}</div>`).join('');
+      }
+      buttons.forEach((b, i) => btnEl.children[i].classList.toggle('on', b > 0));
+    }
+
+    function tick(now) {
+      const pad = readPad();
+      const axes = pad ? pad.axes.map(round) : [];
+      const buttons = pad ? pad.buttons.map(b => round(b.value)) : [];
+      render(pad, axes, buttons);
+
+      if (pad && ws && ws.readyState === WebSocket.OPEN && now - lastSendTime >= SEND_INTERVAL_MS) {
+        const msg = JSON.stringify({ axes, buttons });
+        if (msg !== lastSent) {   // only send when something changed
+          ws.send(msg);
+          lastSent = msg;
+          lastSendTime = now;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener('gamepadconnected', e => console.log('Gamepad connected:', e.gamepad.id));
+    window.addEventListener('gamepaddisconnected', e => console.log('Gamepad disconnected:', e.gamepad.id));
+
+    connectWs();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 
 #include "web.h"
 #include "storage.h"
+#include "wifi_setup.h"
 
 void setup()
 {
@@ -9,6 +10,7 @@ void setup()
 
   setupStorage();
   setupWiFi();
+  setupDns();
   setupWebServer();
 }
 

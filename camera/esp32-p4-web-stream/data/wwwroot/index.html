@@ -21,16 +21,27 @@
     .dpad > div { background: #333; border-radius: .3rem; }
     .dpad > .c { background: none; display: flex; align-items: center; justify-content: center; font-size: .7rem; color: #888; }
     .dpad > .on { background: #4af; }
+    .video { position: relative; display: inline-block; background: #000; border-radius: .4rem; overflow: hidden; margin-bottom: 1rem; }
+    .video canvas { display: block; max-width: 100%; max-height: 70vh; min-width: 16rem; min-height: 16rem; }
+    .video .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #888; }
   </style>
 </head>
 <body>
   <h1>ESP32-P4 Joystick</h1>
+  <!-- H.264 from /h264, decoded by Broadway (WebAssembly, in a worker) and drawn on a canvas -->
+  <div class="video" id="video">
+    <div id="videoState" class="overlay">connecting to camera...</div>
+  </div>
   <div class="status"><span id="wsDot" class="dot"></span>WebSocket: <span id="wsState">disconnected</span></div>
   <div class="status"><span id="padDot" class="dot"></span>Gamepad: <span id="padName">none. Connect one and press any button</span></div>
   <div id="axes" class="axes"></div>
   <div id="dpads" class="dpads"></div>
   <div id="buttons" class="buttons"></div>
 
+  <!-- Broadway H.264 decoder: https://github.com/mbebenita/Broadway (BSD license, see broadway/LICENSE.txt) -->
+  <script src="broadway/YUVCanvas.js"></script>
+  <script src="broadway/Decoder.js"></script>
+  <script src="broadway/Player.js"></script>
   <script>
     const WS_URL = `ws://${location.hostname || '192.168.4.1'}:81/`;
     const SEND_INTERVAL_MS = 50;   // max 20 updates per second
@@ -140,7 +151,68 @@
     window.addEventListener('gamepadconnected', e => console.log('Gamepad connected:', e.gamepad.id));
     window.addEventListener('gamepaddisconnected', e => console.log('Gamepad disconnected:', e.gamepad.id));
 
+    // Camera stream: H.264 Annex-B byte stream from /h264, split into NAL units for Broadway
+    const videoState = document.getElementById('videoState');
+    const player = new Player({
+      useWorker: true,                       // decode off the main thread
+      workerFile: 'broadway/Decoder.js',     // the worker loads broadway/avc.wasm
+      webgl: 'auto',
+      size: { width: 800, height: 800 },     // resized to the stream on the first frame
+    });
+    document.getElementById('video').prepend(player.canvas);
+    player.onPictureDecoded = () => { videoState.style.display = 'none'; };
+
+    function showVideoState(text) {
+      videoState.textContent = text;
+      videoState.style.display = 'flex';
+    }
+
+    // Returns the index of the next 00 00 01 start code at or after pos, or -1
+    function findStartCode(buf, pos) {
+      for (let i = pos; i + 2 < buf.length; i++) {
+        if (buf[i] === 0 && buf[i + 1] === 0 && buf[i + 2] === 1) return i;
+      }
+      return -1;
+    }
+
+    async function connectVideo() {
+      try {
+        const resp = await fetch('/h264?t=' + Date.now(), { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const reader = resp.body.getReader();
+        let pending = new Uint8Array(0);
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          const buf = new Uint8Array(pending.length + value.length);
+          buf.set(pending);
+          buf.set(value, pending.length);
+
+          // Each NAL unit runs from its start code to the next one; the last one may be incomplete
+          let start = findStartCode(buf, 0);
+          if (start < 0) { pending = buf; continue; }
+          if (start > 0 && buf[start - 1] === 0) start--;        // 4-byte start code
+          while (true) {
+            let next = findStartCode(buf, start + 3);
+            if (next < 0) break;
+            if (buf[next - 1] === 0) next--;
+            player.decode(buf.subarray(start, next));
+            start = next;
+          }
+          pending = buf.slice(start);
+        }
+        throw new Error('stream ended');
+      } catch (e) {
+        console.log('Video stream:', e.message);
+        showVideoState('camera unavailable, retrying...');
+        setTimeout(connectVideo, 2000);
+      }
+    }
+
     connectWs();
+    connectVideo();
     requestAnimationFrame(tick);
   </script>
 </body>

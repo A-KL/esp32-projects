@@ -1,8 +1,9 @@
 #include <Arduino.h>
 
-#include "web.h"
 #include "storage.h"
 #include "wifi_setup.h"
+#include "camera.h"
+#include "web.h"
 
 void setup()
 {
@@ -12,9 +13,11 @@ void setup()
   setupWiFi();
   setupDns();
   setupWebServer();
+  setupVideo();
 }
 
 void loop()
 {
   loopWebServer();
+  loopVideo();
 }

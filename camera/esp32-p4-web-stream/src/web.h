@@ -22,7 +22,7 @@ static void onWebSocketEvent(uint8_t client, WStype_t type, uint8_t *payload, si
       log_i("WebSocket #%u disconnected", client);
       break;
     case WStype_TEXT:
-      // Joystick state as JSON: {"axes":[...],"buttons":[...]}
+      // Joystick state as JSON: {"axes":[...],"buttons":[...],"dpad":[x,y]} (dpad only for hat-switch gamepads, -1/0/1)
       log_i("Joystick #%u: %.*s", client, (int)length, (const char *)payload);
       break;
     default:

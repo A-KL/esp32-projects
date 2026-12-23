@@ -16,6 +16,11 @@
     .buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
     .btn { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #333; display: flex; align-items: center; justify-content: center; font-size: .8rem; }
     .btn.on { background: #4af; color: #000; }
+    .dpads { display: flex; gap: 1.5rem; margin: 1rem 0; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 1.8rem); grid-template-rows: repeat(3, 1.8rem); gap: .2rem; }
+    .dpad > div { background: #333; border-radius: .3rem; }
+    .dpad > .c { background: none; display: flex; align-items: center; justify-content: center; font-size: .7rem; color: #888; }
+    .dpad > .on { background: #4af; }
   </style>
 </head>
 <body>
@@ -23,6 +28,7 @@
   <div class="status"><span id="wsDot" class="dot"></span>WebSocket: <span id="wsState">disconnected</span></div>
   <div class="status"><span id="padDot" class="dot"></span>Gamepad: <span id="padName">none. Connect one and press any button</span></div>
   <div id="axes" class="axes"></div>
+  <div id="dpads" class="dpads"></div>
   <div id="buttons" class="buttons"></div>
 
   <script>
@@ -33,6 +39,19 @@
     let ws = null;
     let lastSent = '';
     let lastSendTime = 0;
+
+    // Some gamepads (non-"standard" mapping) report the D-pad as one "hat" axis:
+    // 8 directions as steps of 2/7 from -1 (up) clockwise to 1 (up-left), and a value > 1 when released.
+    // An axis is treated as a hat once it reports a value outside [-1, 1].
+    const HAT_DIRS = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+    let hatAxes = new Set();
+    let padId = null;
+
+    function decodeHat(v) {
+      if (Math.abs(v) > 1.05) return [0, 0];   // released
+      const step = Math.round((v + 1) * 3.5);
+      return HAT_DIRS[((step % 8) + 8) % 8];
+    }
 
     function setWsState(connected, text) {
       document.getElementById('wsDot').classList.toggle('on', connected);
@@ -57,7 +76,7 @@
       return Math.round(v * 100) / 100;
     }
 
-    function render(pad, axes, buttons) {
+    function render(pad, axes, buttons, dpads) {
       document.getElementById('padDot').classList.toggle('on', !!pad);
       document.getElementById('padName').textContent = pad ? pad.id : 'none. Connect one and press any button';
 
@@ -68,10 +87,24 @@
       }
       axes.forEach((v, i) => {
         const el = axesEl.children[i];
+        v = Math.max(-1, Math.min(1, v));
         el.querySelector('span').textContent = v.toFixed(2);
         const fill = el.querySelector('.bar > div');
         fill.style.left = (v < 0 ? 50 + v * 50 : 50) + '%';
         fill.style.width = Math.abs(v) * 50 + '%';
+      });
+
+      const dpadsEl = document.getElementById('dpads');
+      if (dpadsEl.children.length !== dpads.length) {
+        dpadsEl.innerHTML = dpads.map(() =>
+          '<div class="dpad">' + [...Array(9)].map((_, k) => `<div${k === 4 ? ' class="c">D-pad' : '>'}</div>`).join('') + '</div>').join('');
+      }
+      dpads.forEach(([x, y], i) => {
+        const cells = dpadsEl.children[i].children;
+        cells[1].classList.toggle('on', y < 0);   // up
+        cells[3].classList.toggle('on', x < 0);   // left
+        cells[5].classList.toggle('on', x > 0);   // right
+        cells[7].classList.toggle('on', y > 0);   // down
       });
 
       const btnEl = document.getElementById('buttons');
@@ -83,12 +116,18 @@
 
     function tick(now) {
       const pad = readPad();
-      const axes = pad ? pad.axes.map(round) : [];
+      if ((pad ? pad.id : null) !== padId) { padId = pad ? pad.id : null; hatAxes = new Set(); }
+
+      const axes = [], dpads = [];
+      if (pad) {
+        pad.axes.forEach((v, i) => { if (Math.abs(v) > 1.05) hatAxes.add(i); });
+        pad.axes.forEach((v, i) => hatAxes.has(i) ? dpads.push(decodeHat(v)) : axes.push(round(v)));
+      }
       const buttons = pad ? pad.buttons.map(b => round(b.value)) : [];
-      render(pad, axes, buttons);
+      render(pad, axes, buttons, dpads);
 
       if (pad && ws && ws.readyState === WebSocket.OPEN && now - lastSendTime >= SEND_INTERVAL_MS) {
-        const msg = JSON.stringify({ axes, buttons });
+        const msg = JSON.stringify(dpads.length ? { axes, buttons, dpad: dpads[0] } : { axes, buttons });
         if (msg !== lastSent) {   // only send when something changed
           ws.send(msg);
           lastSent = msg;

@@ -32,8 +32,10 @@ static void onWebSocketEvent(uint8_t client, WStype_t type, uint8_t *payload, si
 
 static void setupWebServer()
 {
-  // Serves files from LittleFS /wwwroot; directory requests fall back to index.html
-  server.serveStatic("/", LittleFS, WWW_ROOT, "no-cache");
+  // Routes are matched in registration order and the catch-all static handler below matches
+  // every path, so endpoints like /mjpeg must be registered (setupVideo) before this is called.
+  server.serveStatic("/", LittleFS, "/wwwroot/index.html", "no-cache");   // exact "/" (the default would be index.htm)
+  server.serveStatic("/", LittleFS, WWW_ROOT, "no-cache");                // everything else under /wwwroot
 
   server.onNotFound([]() {
     server.send(404, "text/plain", "Not found: " + server.uri());

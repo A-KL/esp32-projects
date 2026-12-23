@@ -2,8 +2,8 @@
 
 #include "storage.h"
 #include "wifi_setup.h"
-#include "camera.h"
 #include "web.h"
+#include "camera.h"
 
 void setup()
 {
@@ -12,8 +12,8 @@ void setup()
   setupStorage();
   setupWiFi();
   setupDns();
+  setupVideo();       // registers /mjpeg, must come before the static file handler
   setupWebServer();
-  setupVideo();
 }
 
 void loop()

@@ -59,6 +59,29 @@ struct video_state_t
 
 static video_state_t video;
 
+// STREAMON creates the MIPI-CSI controller with heap_caps_calloc(MALLOC_CAP_DEFAULT), and its
+// DMA callback context must be in internal RAM. The Arduino core adds PSRAM to the heap at
+// runtime, which puts it first in the allocator's search order, so MALLOC_CAP_DEFAULT
+// allocations land in PSRAM and the CSI driver refuses to start ("user context not in internal RAM").
+// heap_caps_calloc is wrapped (-Wl,--wrap=heap_caps_calloc in platformio.ini) so that while
+// the camera starts, MALLOC_CAP_DEFAULT requests try internal RAM first.
+static volatile bool s_preferInternalDefaultAlloc = false;
+
+extern "C" void *__real_heap_caps_calloc(size_t n, size_t size, uint32_t caps);
+
+extern "C" void *__wrap_heap_caps_calloc(size_t n, size_t size, uint32_t caps)
+{
+  if (s_preferInternalDefaultAlloc && caps == MALLOC_CAP_DEFAULT)
+  {
+    void *p = __real_heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (p)
+    {
+      return p;
+    }
+  }
+  return __real_heap_caps_calloc(n, size, caps);
+}
+
 static const char* fourccToStr(uint32_t f, char *out)
 {
   out[0] = f & 0xff; out[1] = (f >> 8) & 0xff; out[2] = (f >> 16) & 0xff; out[3] = (f >> 24) & 0xff; out[4] = 0;
@@ -270,42 +293,8 @@ static bool openCamera(const char *device)
 // Captures frames, JPEG-encodes them and publishes the latest one while anyone is watching
 static void captureTask(void *)
 {
-  bool streaming = false;
-  int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-
   while (true)
   {
-    if (video.clients.load() == 0)
-    {
-      if (streaming)
-      {
-        ioctl(video.fd, VIDIOC_STREAMOFF, &type);
-        streaming = false;
-        log_i("Camera stream stopped");
-      }
-      vTaskDelay(pdMS_TO_TICKS(50));
-      continue;
-    }
-
-    if (!streaming)
-    {
-      // STREAMON creates the CSI controller with plain malloc(), and its DMA callback context
-      // must be in internal RAM. The Arduino core sends malloc() > 4 KB to PSRAM
-      // (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL), so prefer internal RAM while starting.
-      heap_caps_malloc_extmem_enable(64 * 1024);
-      int ret = ioctl(video.fd, VIDIOC_STREAMON, &type);
-      heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
-
-      if (ret != 0)
-      {
-        log_e("VIDIOC_STREAMON failed");
-        vTaskDelay(pdMS_TO_TICKS(1000));
-        continue;
-      }
-      streaming = true;
-      log_i("Camera stream started");
-    }
-
     v4l2_buffer buf = {};
     buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     buf.memory = V4L2_MEMORY_MMAP;
@@ -316,7 +305,8 @@ static void captureTask(void *)
       continue;
     }
 
-    if (buf.flags & V4L2_BUF_FLAG_DONE)
+    // Frames are always dequeued; they are only encoded while someone is watching
+    if ((buf.flags & V4L2_BUF_FLAG_DONE) && video.clients.load() > 0)
     {
       const uint8_t *jpeg = nullptr;
       uint32_t jpegSize = 0;
@@ -469,8 +459,21 @@ static void setupVideo()
     return;
   }
 
+  // Start streaming now and keep it running (frames are only encoded while someone watches).
+  int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+  s_preferInternalDefaultAlloc = true;
+  int ret = ioctl(video.fd, VIDIOC_STREAMON, &type);
+  s_preferInternalDefaultAlloc = false;
+  if (ret != 0)
+  {
+    log_e("VIDIOC_STREAMON failed, /mjpeg disabled");
+    close(video.fd);
+    video.fd = -1;
+    return;
+  }
+
   xTaskCreate(captureTask, "camera", 4096, NULL, 5, NULL);
-  log_i("MJPEG stream at http://%s/mjpeg", WiFi.localIP().toString().c_str());
+  log_i("Camera streaming, MJPEG available at /mjpeg");
 }
 
 static void loopVideo()

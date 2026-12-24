@@ -6,6 +6,7 @@
 // component that is prebuilt into the Arduino core for ESP32-P4.
 
 #include <Arduino.h>
+#include <Wire.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -14,14 +15,13 @@
 #include "esp_video_init.h"
 #include "esp_video_device.h"
 #include "esp_heap_caps.h"
+#include "esp32-hal-i2c.h"
 
 #include "video_format.h"
 
-// Camera connector pins (Waveshare ESP32-P4-WIFI6-DB: SCCB on the shared I2C bus GPIO7/GPIO8, RESET/PWDN/XCLK not connected)
-#define CAMERA_SCCB_I2C_PORT  0
-#define CAMERA_SCCB_SCL_PIN   GPIO_NUM_8
-#define CAMERA_SCCB_SDA_PIN   GPIO_NUM_7
-#define CAMERA_SCCB_FREQ      100000
+// Camera connector pins (Waveshare ESP32-P4-WIFI6-DB: SCCB on the shared I2C bus GPIO7/GPIO8, RESET/PWDN/XCLK not connected).
+// The bus is opened by Wire (I2C port 0) and the camera borrows its handle, so other I2C devices
+// on GPIO7/GPIO8 (MPU6050, touch, codec) can keep using Wire.
 #define CAMERA_RESET_PIN      GPIO_NUM_NC
 #define CAMERA_PWDN_PIN       GPIO_NUM_NC
 
@@ -73,11 +73,9 @@ extern "C" void *__wrap_heap_caps_calloc(size_t n, size_t size, uint32_t caps)
 static bool initVideoSubsystem()
 {
   static esp_video_init_csi_config_t csiConfig = {};
-  csiConfig.sccb_config.init_sccb = true;
-  csiConfig.sccb_config.i2c_config.port = CAMERA_SCCB_I2C_PORT;
-  csiConfig.sccb_config.i2c_config.scl_pin = CAMERA_SCCB_SCL_PIN;
-  csiConfig.sccb_config.i2c_config.sda_pin = CAMERA_SCCB_SDA_PIN;
-  csiConfig.sccb_config.freq = CAMERA_SCCB_FREQ;
+  csiConfig.sccb_config.init_sccb = false;
+  csiConfig.sccb_config.i2c_handle = (i2c_master_bus_handle_t)i2cBusHandle(0);
+  csiConfig.sccb_config.freq = I2C_FREQ;
   csiConfig.reset_pin = CAMERA_RESET_PIN;
   csiConfig.pwdn_pin = CAMERA_PWDN_PIN;
 

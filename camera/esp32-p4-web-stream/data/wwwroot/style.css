@@ -1,31 +1,39 @@
 /* Palette and card layout after the Bronco Tuner page (setha-maker/broncho-ebike-reverse-gelding) */
+
+/* IBM Plex Mono for text, Orbitron Bold for headings (both SIL OFL 1.1, see fonts/OFL-*.txt),
+   served from flash so the page works offline */
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url(fonts/ibm-plex-mono-400.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 700; font-display: swap; src: url(fonts/ibm-plex-mono-700.woff2) format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-weight: 700; font-display: swap; src: url(fonts/orbitron-700.woff2) format('woff2'); }
 :root {
   --bg: #0d0d0f; --card: #1a1a1e; --line: #27272c; --edge: #3a3a42;
   --text: #eee; --muted: #8a8f98; --mono: #a5b4fc;
   --blue: #2563eb; --green: #4ade80; --yellow: #facc15; --red: #f87171;
   --ok-bg: #14532d; --warn-bg: #7f1d1d; --info-bg: #1e3a5f;
+  --font: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --font-display: 'Orbitron', var(--font);
 }
 * { box-sizing: border-box; }
 body { margin: 0 auto; padding: 12px; max-width: 640px; background: var(--bg); color: var(--text);
-       font: 15px/1.5 system-ui, sans-serif; overflow-x: hidden; }
-h1 { font-size: 19px; margin: 0; letter-spacing: .5px; }
+       font: 14px/1.5 var(--font); overflow-x: hidden; }
+h1 { font: 700 18px var(--font-display); margin: 0; letter-spacing: 1.5px; }
 
 header { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
 header svg { flex: none; }
-#stat { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #9ca3af; }
+#stat { margin-left: auto; font: 700 11px var(--font-display); letter-spacing: 1.5px; color: #9ca3af; }
 #stat.live { color: var(--green); }
 
 .card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-.hd { font-size: 11px; letter-spacing: 1.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; margin-bottom: 8px; }
+.hd { font: 700 10px var(--font-display); letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 8px; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .row:last-child { border-bottom: 0; }
 .n { font-size: 13px; }
 .u { font-size: 11px; color: var(--muted); }
-.id { font: 12px ui-monospace, Menlo, monospace; color: var(--mono); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.id { font: 12px var(--font); color: var(--mono); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Status pills: dark green when connected, dark red otherwise */
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px; background: var(--warn-bg);
-        font-size: 12px; font-weight: 600; white-space: nowrap; }
+        font-size: 12px; font-weight: 700; white-space: nowrap; }
 .pill.ok { background: var(--ok-bg); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
 .dot.on { background: var(--green); }
@@ -37,7 +45,7 @@ header svg { flex: none; }
                   color: var(--muted); font-size: 13px; letter-spacing: .5px; }
 
 /* Axes: label, value and a centred bar per axis */
-.axis { display: grid; grid-template-columns: 56px 52px 1fr; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.axis { display: grid; grid-template-columns: 64px 56px 1fr; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .axis:last-child { border-bottom: 0; }
 .axis .id { text-align: right; }
 .bar { height: 8px; background: #000; border: 1px solid var(--edge); border-radius: 6px; position: relative; overflow: hidden; }
@@ -57,7 +65,7 @@ header svg { flex: none; }
 .dpad > .on { background: var(--blue); border-color: var(--blue); }
 .buttons { display: flex; flex-wrap: wrap; gap: 7px; flex: 1; }
 .btn { width: 36px; height: 36px; border-radius: 8px; background: #000; border: 1px solid var(--edge); color: var(--muted);
-       display: flex; align-items: center; justify-content: center; font: 600 12px ui-monospace, Menlo, monospace; transition: background .08s; }
+       display: flex; align-items: center; justify-content: center; font: 700 12px var(--font); transition: background .08s; }
 .btn.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 
 footer { text-align: center; font-size: 11px; color: var(--muted); padding: 6px 0 12px; }

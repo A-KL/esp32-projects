@@ -3,217 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESP32-P4 Joystick</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; background: #111; color: #eee; }
-    .status { margin-bottom: 1rem; }
-    .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: #c33; margin-right: .4rem; }
-    .dot.on { background: #3c3; }
-    .axes { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
-    .axis { width: 12rem; }
-    .bar { height: .6rem; background: #333; position: relative; border-radius: .3rem; }
-    .bar > div { position: absolute; top: 0; bottom: 0; left: 50%; background: #4af; border-radius: .3rem; }
-    .buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
-    .btn { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #333; display: flex; align-items: center; justify-content: center; font-size: .8rem; }
-    .btn.on { background: #4af; color: #000; }
-    .dpads { display: flex; gap: 1.5rem; margin: 1rem 0; }
-    .dpad { display: grid; grid-template-columns: repeat(3, 1.8rem); grid-template-rows: repeat(3, 1.8rem); gap: .2rem; }
-    .dpad > div { background: #333; border-radius: .3rem; }
-    .dpad > .c { background: none; display: flex; align-items: center; justify-content: center; font-size: .7rem; color: #888; }
-    .dpad > .on { background: #4af; }
-    .video { position: relative; display: inline-block; background: #000; border-radius: .4rem; overflow: hidden; margin-bottom: 1rem; }
-    .video canvas { display: block; max-width: 100%; max-height: 70vh; min-width: 16rem; min-height: 16rem; }
-    .video .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #888; }
-  </style>
+  <title>ESP32-P4 Camera</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>ESP32-P4 Joystick</h1>
+  <header>
+    <!-- simple camera icon -->
+    <svg width="28" height="24" viewBox="0 0 28 24" aria-hidden="true">
+      <rect x="1" y="5" width="26" height="18" rx="4" fill="#3a3a42"/>
+      <rect x="9" y="1" width="10" height="6" rx="2" fill="#3a3a42"/>
+      <circle cx="14" cy="14" r="6" fill="#0d0d0f"/>
+      <circle cx="14" cy="14" r="4" fill="#2563eb"/>
+      <circle cx="22.5" cy="9" r="1.3" fill="#facc15"/>
+    </svg>
+    <h1>ESP32-P4 CAMERA</h1>
+    <span id="stat">CONNECTING</span>
+  </header>
+
   <!-- H.264 from /h264, decoded by Broadway (WebAssembly, in a worker) and drawn on a canvas -->
-  <div class="video" id="video">
-    <div id="videoState" class="overlay">connecting to camera...</div>
+  <div class="card">
+    <div class="hd">Camera &middot; H.264</div>
+    <div class="video" id="video">
+      <div id="videoState" class="overlay">connecting to camera...</div>
+    </div>
   </div>
-  <div class="status"><span id="wsDot" class="dot"></span>WebSocket: <span id="wsState">disconnected</span></div>
-  <div class="status"><span id="padDot" class="dot"></span>Gamepad: <span id="padName">none. Connect one and press any button</span></div>
-  <div id="axes" class="axes"></div>
-  <div id="dpads" class="dpads"></div>
-  <div id="buttons" class="buttons"></div>
+
+  <div class="card">
+    <div class="hd">Connection</div>
+    <div class="row">
+      <span class="n">WebSocket</span>
+      <span class="pill" id="wsPill"><span id="wsDot" class="dot"></span><span id="wsState">disconnected</span></span>
+    </div>
+    <div class="row">
+      <span class="n">Gamepad</span>
+      <span class="pill" id="padPill"><span id="padDot" class="dot"></span><span id="padState">none</span></span>
+    </div>
+    <div class="row">
+      <span class="u">Device</span>
+      <span class="id" id="padName">connect one and press any button</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd">Axes</div>
+    <div id="axes"></div>
+  </div>
+
+  <div class="card">
+    <div class="hd">Buttons</div>
+    <div class="pads">
+      <div id="dpads" class="dpads"></div>
+      <div id="buttons" class="buttons"></div>
+    </div>
+  </div>
+
+  <footer>ESP32-P4 &middot; MJPEG at /mjpeg &middot; H.264 at /h264</footer>
 
   <!-- Broadway H.264 decoder: https://github.com/mbebenita/Broadway (BSD license, see broadway/LICENSE.txt) -->
   <script src="broadway/YUVCanvas.js"></script>
   <script src="broadway/Decoder.js"></script>
   <script src="broadway/Player.js"></script>
-  <script>
-    const WS_URL = `ws://${location.hostname || '192.168.4.1'}:81/`;
-    const SEND_INTERVAL_MS = 50;   // max 20 updates per second
-    const DEADZONE = 0.05;
-
-    let ws = null;
-    let lastSent = '';
-    let lastSendTime = 0;
-
-    // Some gamepads (non-"standard" mapping) report the D-pad as one "hat" axis:
-    // 8 directions as steps of 2/7 from -1 (up) clockwise to 1 (up-left), and a value > 1 when released.
-    // An axis is treated as a hat once it reports a value outside [-1, 1].
-    const HAT_DIRS = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
-    let hatAxes = new Set();
-    let padId = null;
-
-    function decodeHat(v) {
-      if (Math.abs(v) > 1.05) return [0, 0];   // released
-      const step = Math.round((v + 1) * 3.5);
-      return HAT_DIRS[((step % 8) + 8) % 8];
-    }
-
-    function setWsState(connected, text) {
-      document.getElementById('wsDot').classList.toggle('on', connected);
-      document.getElementById('wsState').textContent = text;
-    }
-
-    function connectWs() {
-      ws = new WebSocket(WS_URL);
-      ws.onopen = () => { setWsState(true, 'connected'); lastSent = ''; };
-      ws.onclose = () => { setWsState(false, 'disconnected, retrying...'); setTimeout(connectWs, 1000); };
-      ws.onerror = () => ws.close();
-    }
-
-    function readPad() {
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      for (const p of pads) if (p && p.connected) return p;
-      return null;
-    }
-
-    function round(v) {
-      if (Math.abs(v) < DEADZONE) return 0;
-      return Math.round(v * 100) / 100;
-    }
-
-    function render(pad, axes, buttons, dpads) {
-      document.getElementById('padDot').classList.toggle('on', !!pad);
-      document.getElementById('padName').textContent = pad ? pad.id : 'none. Connect one and press any button';
-
-      const axesEl = document.getElementById('axes');
-      if (axesEl.children.length !== axes.length) {
-        axesEl.innerHTML = axes.map((_, i) =>
-          `<div class="axis">Axis ${i}: <span></span><div class="bar"><div></div></div></div>`).join('');
-      }
-      axes.forEach((v, i) => {
-        const el = axesEl.children[i];
-        v = Math.max(-1, Math.min(1, v));
-        el.querySelector('span').textContent = v.toFixed(2);
-        const fill = el.querySelector('.bar > div');
-        fill.style.left = (v < 0 ? 50 + v * 50 : 50) + '%';
-        fill.style.width = Math.abs(v) * 50 + '%';
-      });
-
-      const dpadsEl = document.getElementById('dpads');
-      if (dpadsEl.children.length !== dpads.length) {
-        dpadsEl.innerHTML = dpads.map(() =>
-          '<div class="dpad">' + [...Array(9)].map((_, k) => `<div${k === 4 ? ' class="c">D-pad' : '>'}</div>`).join('') + '</div>').join('');
-      }
-      dpads.forEach(([x, y], i) => {
-        const cells = dpadsEl.children[i].children;
-        cells[1].classList.toggle('on', y < 0);   // up
-        cells[3].classList.toggle('on', x < 0);   // left
-        cells[5].classList.toggle('on', x > 0);   // right
-        cells[7].classList.toggle('on', y > 0);   // down
-      });
-
-      const btnEl = document.getElementById('buttons');
-      if (btnEl.children.length !== buttons.length) {
-        btnEl.innerHTML = buttons.map((_, i) => `<div class="btn">${i}</div>`).join('');
-      }
-      buttons.forEach((b, i) => btnEl.children[i].classList.toggle('on', b > 0));
-    }
-
-    function tick(now) {
-      const pad = readPad();
-      if ((pad ? pad.id : null) !== padId) { padId = pad ? pad.id : null; hatAxes = new Set(); }
-
-      const axes = [], dpads = [];
-      if (pad) {
-        pad.axes.forEach((v, i) => { if (Math.abs(v) > 1.05) hatAxes.add(i); });
-        pad.axes.forEach((v, i) => hatAxes.has(i) ? dpads.push(decodeHat(v)) : axes.push(round(v)));
-      }
-      const buttons = pad ? pad.buttons.map(b => round(b.value)) : [];
-      render(pad, axes, buttons, dpads);
-
-      if (pad && ws && ws.readyState === WebSocket.OPEN && now - lastSendTime >= SEND_INTERVAL_MS) {
-        const msg = JSON.stringify(dpads.length ? { axes, buttons, dpad: dpads[0] } : { axes, buttons });
-        if (msg !== lastSent) {   // only send when something changed
-          ws.send(msg);
-          lastSent = msg;
-          lastSendTime = now;
-        }
-      }
-      requestAnimationFrame(tick);
-    }
-
-    window.addEventListener('gamepadconnected', e => console.log('Gamepad connected:', e.gamepad.id));
-    window.addEventListener('gamepaddisconnected', e => console.log('Gamepad disconnected:', e.gamepad.id));
-
-    // Camera stream: H.264 Annex-B byte stream from /h264, split into NAL units for Broadway
-    const videoState = document.getElementById('videoState');
-    const player = new Player({
-      useWorker: true,                       // decode off the main thread
-      workerFile: 'broadway/Decoder.js',     // the worker loads broadway/avc.wasm
-      webgl: 'auto',
-      size: { width: 800, height: 800 },     // resized to the stream on the first frame
-    });
-    document.getElementById('video').prepend(player.canvas);
-    player.onPictureDecoded = () => { videoState.style.display = 'none'; };
-
-    function showVideoState(text) {
-      videoState.textContent = text;
-      videoState.style.display = 'flex';
-    }
-
-    // Returns the index of the next 00 00 01 start code at or after pos, or -1
-    function findStartCode(buf, pos) {
-      for (let i = pos; i + 2 < buf.length; i++) {
-        if (buf[i] === 0 && buf[i + 1] === 0 && buf[i + 2] === 1) return i;
-      }
-      return -1;
-    }
-
-    async function connectVideo() {
-      try {
-        const resp = await fetch('/h264?t=' + Date.now(), { cache: 'no-store' });
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const reader = resp.body.getReader();
-        let pending = new Uint8Array(0);
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-
-          const buf = new Uint8Array(pending.length + value.length);
-          buf.set(pending);
-          buf.set(value, pending.length);
-
-          // Each NAL unit runs from its start code to the next one; the last one may be incomplete
-          let start = findStartCode(buf, 0);
-          if (start < 0) { pending = buf; continue; }
-          if (start > 0 && buf[start - 1] === 0) start--;        // 4-byte start code
-          while (true) {
-            let next = findStartCode(buf, start + 3);
-            if (next < 0) break;
-            if (buf[next - 1] === 0) next--;
-            player.decode(buf.subarray(start, next));
-            start = next;
-          }
-          pending = buf.slice(start);
-        }
-        throw new Error('stream ended');
-      } catch (e) {
-        console.log('Video stream:', e.message);
-        showVideoState('camera unavailable, retrying...');
-        setTimeout(connectVideo, 2000);
-      }
-    }
-
-    connectWs();
-    connectVideo();
-    requestAnimationFrame(tick);
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>

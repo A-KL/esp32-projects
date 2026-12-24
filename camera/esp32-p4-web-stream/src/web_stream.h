@@ -48,13 +48,9 @@ extern "C" {
 
 static const char *MJPEG_BOUNDARY = "mjpegframe";
 
-struct video_state_t
+struct mjpeg_enc_t
 {
   int fd = -1;
-  uint32_t width = 0;
-  uint32_t height = 0;
-  uint32_t pixelFormat = 0;
-  uint32_t frameRate = 0;
   uint8_t *buffers[CAMERA_BUFFER_COUNT] = {};
 
   jpeg_encoder_handle_t encoder = nullptr;
@@ -69,10 +65,10 @@ struct video_state_t
   size_t frameCapacity = 0;
   uint32_t frameSeq = 0;
 
-  std::atomic<int> clients{0};     // MJPEG clients
+  std::atomic<int> clients{0};
 };
 
-struct h264_state_t
+struct h264_enc_t
 {
   esp_h264_enc_handle_t encoder = nullptr;
   esp_h264_enc_param_hw_handle_t param = nullptr;
@@ -96,8 +92,16 @@ struct h264_state_t
   std::atomic<bool> idrRequested{false};
 };
 
-static video_state_t video;
-static h264_state_t h264;
+struct video_config_t {
+  uint32_t width = 0;
+  uint32_t height = 0;
+  uint32_t pixelFormat = 0;
+  uint32_t frameRate = 0;
+};
+
+static video_config_t video;
+static mjpeg_enc_t mjpeg_context;
+static h264_enc_t h264_context;
 
 // STREAMON creates the MIPI-CSI controller with heap_caps_calloc(MALLOC_CAP_DEFAULT), and its
 // DMA callback context must be in internal RAM. The Arduino core adds PSRAM to the heap at
@@ -176,132 +180,138 @@ static bool initVideoSubsystem()
   return true;
 }
 
-static bool initEncoder()
+static bool initMJpegEncoder(const video_config_t& video_cfg,  mjpeg_enc_t& enc_cfg)
 {
-  jpeg_encode_cfg_t &cfg = video.encodeConfig;
-  cfg.width = video.width;
-  cfg.height = video.height;
+  jpeg_encode_cfg_t &cfg = enc_cfg.encodeConfig;
+  cfg.width = video_cfg.width;
+  cfg.height = video_cfg.height;
   cfg.image_quality = CAMERA_JPEG_QUALITY;
 
   size_t srcSize;
-  switch (video.pixelFormat)
+  switch (video_cfg.pixelFormat)
   {
     case V4L2_PIX_FMT_SBGGR8:   // raw8 treated as grayscale
     case V4L2_PIX_FMT_GREY:
       cfg.src_type = JPEG_ENCODE_IN_FORMAT_GRAY;
       cfg.sub_sample = JPEG_DOWN_SAMPLING_GRAY;
-      srcSize = video.width * video.height;
+      srcSize = video_cfg.width * video_cfg.height;
       break;
     case V4L2_PIX_FMT_RGB565:
       cfg.src_type = JPEG_ENCODE_IN_FORMAT_RGB565;
       cfg.sub_sample = JPEG_DOWN_SAMPLING_YUV422;
-      srcSize = video.width * video.height * 2;
+      srcSize = video_cfg.width * video_cfg.height * 2;
       break;
     case V4L2_PIX_FMT_RGB24:
       cfg.src_type = JPEG_ENCODE_IN_FORMAT_RGB888;
       cfg.sub_sample = JPEG_DOWN_SAMPLING_YUV444;
-      srcSize = video.width * video.height * 3;
+      srcSize = video_cfg.width * video_cfg.height * 3;
       break;
     case V4L2_PIX_FMT_UYVY:
       cfg.src_type = JPEG_ENCODE_IN_FORMAT_YUV422;
       cfg.sub_sample = JPEG_DOWN_SAMPLING_YUV422;
-      srcSize = video.width * video.height * 2;
+      srcSize = video_cfg.width * video_cfg.height * 2;
       break;
 #if CONFIG_ESP32P4_REV_MIN_FULL >= 300
     case V4L2_PIX_FMT_YUV420:
       cfg.src_type = JPEG_ENCODE_IN_FORMAT_YUV420;
       cfg.sub_sample = JPEG_DOWN_SAMPLING_YUV420;
-      srcSize = video.width * video.height * 3 / 2;
+      srcSize = video_cfg.width * video_cfg.height * 3 / 2;
       break;
 #endif
     default:
     {
       char s[5];
-      log_e("Unsupported pixel format for JPEG encoder: %s", fourccToStr(video.pixelFormat, s));
+      log_e("Unsupported pixel format for JPEG encoder: %s", fourccToStr(video_cfg.pixelFormat, s));
       return false;
     }
   }
 
   jpeg_encode_engine_cfg_t engineConfig = {};
   engineConfig.timeout_ms = 5000;
-  esp_err_t err = jpeg_new_encoder_engine(&engineConfig, &video.encoder);
-  if (err != ESP_OK)
-  {
+
+  esp_err_t err = jpeg_new_encoder_engine(&engineConfig, &enc_cfg.encoder);
+  if (err != ESP_OK) {
     log_e("jpeg_new_encoder_engine failed: %s", esp_err_to_name(err));
     return false;
   }
 
   jpeg_encode_memory_alloc_cfg_t memConfig = {};
   memConfig.buffer_direction = JPEG_ENC_ALLOC_OUTPUT_BUFFER;
-  video.encodeBuf = (uint8_t *)jpeg_alloc_encoder_mem(srcSize * 3 / 4, &memConfig, &video.encodeBufSize);
-  if (!video.encodeBuf)
-  {
+
+  enc_cfg.encodeBuf = (uint8_t *)jpeg_alloc_encoder_mem(srcSize * 3 / 4, &memConfig, &enc_cfg.encodeBufSize);
+  if (!enc_cfg.encodeBuf) {
     log_e("Failed to allocate JPEG output buffer");
     return false;
   }
+  
   return true;
 }
 
-static bool initH264Encoder()
+static bool initH264Encoder(const video_config_t& video_cfg, h264_enc_t& enc_cfg)
 {
   esp_h264_raw_format_t picType;
-  switch (video.pixelFormat)
+  switch (video_cfg.pixelFormat)
   {
     case V4L2_PIX_FMT_RGB565: picType = ESP_H264_RAW_FMT_RGB565_LE; break;
     case V4L2_PIX_FMT_UYVY:   picType = ESP_H264_RAW_FMT_UYVY; break;
     default:
     {
       char s[5];
-      log_e("Unsupported pixel format for H.264 encoder: %s", fourccToStr(video.pixelFormat, s));
+      log_e("Unsupported pixel format for H.264 encoder: %s", fourccToStr(video_cfg.pixelFormat, s));
       return false;
     }
   }
 
-  uint32_t cameraFps = video.frameRate ? video.frameRate : H264_FPS;
-  h264.frameSkip = (cameraFps + H264_FPS / 2) / H264_FPS;
-  if (h264.frameSkip < 1)
-  {
-    h264.frameSkip = 1;
-  }
-  uint32_t fps = cameraFps / h264.frameSkip;
+  uint32_t cameraFps = video_cfg.frameRate ? video_cfg.frameRate : H264_FPS;
+  enc_cfg.frameSkip = (cameraFps + H264_FPS / 2) / H264_FPS;
+  enc_cfg.frameSkip = enc_cfg.frameSkip < 1 ? 0 : enc_cfg.frameSkip;
+  uint32_t fps = cameraFps / enc_cfg.frameSkip;
 
   esp_h264_enc_cfg_hw_t cfg = {};
   cfg.pic_type = picType;
   cfg.gop = fps;                    // one IDR per second
   cfg.fps = fps;
-  cfg.res.width = video.width;
-  cfg.res.height = video.height;
+  cfg.res.width = video_cfg.width;
+  cfg.res.height = video_cfg.height;
   cfg.rc.bitrate = H264_BITRATE;
   cfg.rc.qp_min = H264_QP_MIN;
   cfg.rc.qp_max = H264_QP_MAX;
 
-  if (esp_h264_enc_hw_new(&cfg, &h264.encoder) != ESP_H264_ERR_OK ||
-      esp_h264_enc_open(h264.encoder) != ESP_H264_ERR_OK ||
-      esp_h264_enc_hw_get_param_hd(h264.encoder, &h264.param) != ESP_H264_ERR_OK)
+  if (esp_h264_enc_hw_new(&cfg, &enc_cfg.encoder) != ESP_H264_ERR_OK ||
+      esp_h264_enc_open(enc_cfg.encoder) != ESP_H264_ERR_OK ||
+      esp_h264_enc_hw_get_param_hd(enc_cfg.encoder, &enc_cfg.param) != ESP_H264_ERR_OK)
   {
     log_e("H.264 encoder init failed");
     return false;
   }
 
-  h264.outBuf = (uint8_t *)esp_h264_aligned_calloc(128, 1, video.width * video.height, &h264.outBufSize,
-                                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_CACHE_ALIGNED);
-  h264.mutex = xSemaphoreCreateMutex();
-  for (int i = 0; i < H264_RING_SLOTS; i++)
+  enc_cfg.outBuf = (uint8_t *)esp_h264_aligned_calloc(
+    128, 
+    1, 
+    video_cfg.width * video_cfg.height, 
+    &enc_cfg.outBufSize,
+    MALLOC_CAP_SPIRAM | MALLOC_CAP_CACHE_ALIGNED);
+
+  enc_cfg.mutex = xSemaphoreCreateMutex();
+
+  for (auto i = 0; i < H264_RING_SLOTS; i++)
   {
-    h264.slots[i] = (uint8_t *)heap_caps_malloc(H264_SLOT_SIZE, MALLOC_CAP_SPIRAM);
-    if (!h264.slots[i])
+    enc_cfg.slots[i] = (uint8_t *)heap_caps_malloc(H264_SLOT_SIZE, MALLOC_CAP_SPIRAM);
+    if (!enc_cfg.slots[i])
     {
-      h264.outBuf = nullptr;
+      enc_cfg.outBuf = nullptr;
       break;
     }
   }
-  if (!h264.outBuf || !h264.mutex)
+
+  if (!enc_cfg.outBuf || !enc_cfg.mutex)
   {
     log_e("Out of memory for H.264 buffers");
     return false;
   }
 
-  log_i("H.264 encoder: %ux%u @ %u fps, %u kbit/s", video.width, video.height, fps, H264_BITRATE / 1000);
+  log_i("H.264 encoder: %ux%u @ %u fps, %u kbit/s", video_cfg.width, video_cfg.height, fps, H264_BITRATE / 1000);
+
   return true;
 }
 
@@ -319,7 +329,7 @@ static uint32_t findStartCode(const uint8_t *data, uint32_t len, uint32_t pos)
 }
 
 // Copies the SPS and PPS NAL units (with start codes) of an access unit into h264.header
-static void cacheParameterSets(const uint8_t *data, uint32_t len)
+static void cacheParameterSets(const uint8_t *data, uint32_t len, h264_enc_t& h264)
 {
   uint8_t header[H264_HEADER_MAX];
   uint32_t headerSize = 0;
@@ -352,7 +362,7 @@ static bool startsWithParameterSet(const uint8_t *data, uint32_t len)
   return sc + 3 < len && (data[sc + 3] & 0x1f) == 7;
 }
 
-static void encodeH264(const uint8_t *frame, uint32_t size)
+static void encodeH264(const uint8_t *frame, uint32_t size, h264_enc_t& h264)
 {
   if (h264.idrRequested.exchange(false))
   {
@@ -362,11 +372,13 @@ static void encodeH264(const uint8_t *frame, uint32_t size)
   esp_h264_enc_in_frame_t in = {};
   in.raw_data.buffer = (uint8_t *)frame;
   in.raw_data.len = size;
+  
   esp_h264_enc_out_frame_t out = {};
   out.raw_data.buffer = h264.outBuf;
   out.raw_data.len = h264.outBufSize;
 
   esp_h264_err_t err = esp_h264_enc_process(h264.encoder, &in, &out);
+
   if (err != ESP_H264_ERR_OK)
   {
     log_e("H.264 encode failed: %d", err);
@@ -379,36 +391,39 @@ static void encodeH264(const uint8_t *frame, uint32_t size)
     return;
   }
 
-  bool idr = out.frame_type == ESP_H264_FRAME_TYPE_IDR || out.frame_type == ESP_H264_FRAME_TYPE_I;
+  auto idr = out.frame_type == ESP_H264_FRAME_TYPE_IDR || out.frame_type == ESP_H264_FRAME_TYPE_I;
 
   xSemaphoreTake(h264.mutex, portMAX_DELAY);
-  if (idr)
-  {
-    cacheParameterSets(h264.outBuf, out.length);
+
+  if (idr) {
+    cacheParameterSets(h264.outBuf, out.length, h264);
   }
+
   uint32_t seq = h264.seq + 1;
   uint32_t slot = seq % H264_RING_SLOTS;
+
   memcpy(h264.slots[slot], h264.outBuf, out.length);
+
   h264.slotSize[slot] = out.length;
   h264.slotSeq[slot] = seq;
   h264.slotIdr[slot] = idr;
   h264.seq = seq;
+
   xSemaphoreGive(h264.mutex);
 }
 
 static bool openCamera(const char *device)
 {
-  int fd = open(device, O_RDWR);
-  if (fd < 0)
-  {
+  auto fd = open(device, O_RDWR);
+  if (fd < 0) {
     log_e("Failed to open %s", device);
     return false;
   }
 
   v4l2_format format = {};
   format.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-  if (ioctl(fd, VIDIOC_G_FMT, &format) != 0)
-  {
+
+  if (ioctl(fd, VIDIOC_G_FMT, &format) != 0) {
     log_e("VIDIOC_G_FMT failed");
     close(fd);
     return false;
@@ -428,6 +443,7 @@ static bool openCamera(const char *device)
 
   v4l2_streamparm sparm = {};
   sparm.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+
   if (ioctl(fd, VIDIOC_G_PARM, &sparm) == 0 && sparm.parm.capture.timeperframe.numerator)
   {
     video.frameRate = sparm.parm.capture.timeperframe.denominator / sparm.parm.capture.timeperframe.numerator;
@@ -457,8 +473,8 @@ static bool openCamera(const char *device)
       return false;
     }
 
-    video.buffers[i] = (uint8_t *)mmap(NULL, buf.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, buf.m.offset);
-    if (video.buffers[i] == MAP_FAILED)
+    mjpeg_context.buffers[i] = (uint8_t *)mmap(NULL, buf.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, buf.m.offset);
+    if (mjpeg_context.buffers[i] == MAP_FAILED)
     {
       log_e("mmap failed");
       close(fd);
@@ -473,18 +489,19 @@ static bool openCamera(const char *device)
     }
   }
 
-  video.fd = fd;
+  mjpeg_context.fd = fd;
+
   video.width = format.fmt.pix.width;
   video.height = format.fmt.pix.height;
   video.pixelFormat = format.fmt.pix.pixelformat;
 
   char s[5];
-  log_i("Camera %s: %ux%u %s @ %u fps", device, video.width, video.height,
-        fourccToStr(video.pixelFormat, s), video.frameRate);
+
+  log_i("Camera %s: %ux%u %s @ %u fps", device, video.width, video.height, fourccToStr(video.pixelFormat, s), video.frameRate);
+  
   return true;
 }
 
-// Captures frames, JPEG-encodes them and publishes the latest one while anyone is watching
 static void captureTask(void *)
 {
   uint32_t frameCounter = 0;
@@ -494,7 +511,8 @@ static void captureTask(void *)
     v4l2_buffer buf = {};
     buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     buf.memory = V4L2_MEMORY_MMAP;
-    if (ioctl(video.fd, VIDIOC_DQBUF, &buf) != 0)
+
+    if (ioctl(mjpeg_context.fd, VIDIOC_DQBUF, &buf) != 0)
     {
       log_e("VIDIOC_DQBUF failed");
       vTaskDelay(pdMS_TO_TICKS(10));
@@ -505,29 +523,30 @@ static void captureTask(void *)
     frameCounter++;
 
     // Frames are always dequeued; each encoder only runs while its stream has viewers
-    if (done && h264.encoder && h264.clients.load() > 0 && frameCounter % h264.frameSkip == 0)
+    if (done && h264_context.encoder && h264_context.clients.load() > 0 && frameCounter % h264_context.frameSkip == 0)
     {
-      encodeH264(video.buffers[buf.index], buf.bytesused);
+      encodeH264(mjpeg_context.buffers[buf.index], buf.bytesused, h264_context);
     }
 
-    if (done && video.clients.load() > 0)
+    if (done && mjpeg_context.clients.load() > 0)
     {
       const uint8_t *jpeg = nullptr;
       uint32_t jpegSize = 0;
 
       if (video.pixelFormat == V4L2_PIX_FMT_JPEG)
       {
-        jpeg = video.buffers[buf.index];
+        jpeg = mjpeg_context.buffers[buf.index];
         jpegSize = buf.bytesused;
       }
       else
       {
-        esp_err_t err = jpeg_encoder_process(video.encoder, &video.encodeConfig,
-                                             video.buffers[buf.index], buf.bytesused,
-                                             video.encodeBuf, video.encodeBufSize, &jpegSize);
+        esp_err_t err = jpeg_encoder_process(mjpeg_context.encoder, &mjpeg_context.encodeConfig,
+                                             mjpeg_context.buffers[buf.index], buf.bytesused,
+                                             mjpeg_context.encodeBuf, mjpeg_context.encodeBufSize, 
+                                             &jpegSize);
         if (err == ESP_OK)
         {
-          jpeg = video.encodeBuf;
+          jpeg = mjpeg_context.encodeBuf;
         }
         else
         {
@@ -535,25 +554,25 @@ static void captureTask(void *)
         }
       }
 
-      if (jpeg && jpegSize <= video.frameCapacity)
+      if (jpeg && jpegSize <= mjpeg_context.frameCapacity)
       {
-        xSemaphoreTake(video.frameMutex, portMAX_DELAY);
-        memcpy(video.frame, jpeg, jpegSize);
-        video.frameSize = jpegSize;
-        video.frameSeq++;
-        xSemaphoreGive(video.frameMutex);
+        xSemaphoreTake(mjpeg_context.frameMutex, portMAX_DELAY);
+        memcpy(mjpeg_context.frame, jpeg, jpegSize);
+        mjpeg_context.frameSize = jpegSize;
+        mjpeg_context.frameSeq++;
+        xSemaphoreGive(mjpeg_context.frameMutex);
       }
     }
 
-    ioctl(video.fd, VIDIOC_QBUF, &buf);
+    ioctl(mjpeg_context.fd, VIDIOC_QBUF, &buf);
   }
 }
 
 // One task per /mjpeg client: sends each new frame as a multipart part
-static void streamTask(void *arg)
+static void mjpegStreamTask(void *arg)
 {
   WiFiClient *client = (WiFiClient *)arg;
-  uint8_t *local = (uint8_t *)heap_caps_malloc(video.frameCapacity, MALLOC_CAP_SPIRAM);
+  uint8_t *local = (uint8_t *)heap_caps_malloc(mjpeg_context.frameCapacity, MALLOC_CAP_SPIRAM);
   uint32_t lastSeq = 0;
   char header[128];
 
@@ -568,14 +587,14 @@ static void streamTask(void *arg)
     while (client->connected())
     {
       size_t size = 0;
-      xSemaphoreTake(video.frameMutex, portMAX_DELAY);
-      if (video.frameSeq != lastSeq && video.frameSize > 0)
+      xSemaphoreTake(mjpeg_context.frameMutex, portMAX_DELAY);
+      if (mjpeg_context.frameSeq != lastSeq && mjpeg_context.frameSize > 0)
       {
-        memcpy(local, video.frame, video.frameSize);
-        size = video.frameSize;
-        lastSeq = video.frameSeq;
+        memcpy(local, mjpeg_context.frame, mjpeg_context.frameSize);
+        size = mjpeg_context.frameSize;
+        lastSeq = mjpeg_context.frameSeq;
       }
-      xSemaphoreGive(video.frameMutex);
+      xSemaphoreGive(mjpeg_context.frameMutex);
 
       if (size == 0)
       {
@@ -603,7 +622,7 @@ static void streamTask(void *arg)
   client->stop();
   delete client;
   free(local);
-  video.clients--;
+  mjpeg_context.clients--;
   vTaskDelete(NULL);
 }
 
@@ -611,7 +630,7 @@ static void streamTask(void *arg)
 // A client starts at an IDR frame; if it falls behind the ring, it skips ahead to the next IDR.
 static void h264StreamTask(void *arg)
 {
-  WiFiClient *client = (WiFiClient *)arg;
+  auto *client = (WiFiClient*) arg;
   uint8_t *local = (uint8_t *)heap_caps_malloc(H264_SLOT_SIZE + H264_HEADER_MAX, MALLOC_CAP_SPIRAM);
   uint32_t next = 0;        // next sequence number to send, 0 = waiting for an IDR
 
@@ -622,45 +641,47 @@ static void h264StreamTask(void *arg)
                   "Cache-Control: no-cache, no-store\r\n"
                   "Access-Control-Allow-Origin: *\r\n"
                   "Connection: close\r\n\r\n");
-    h264.idrRequested = true;   // start the new client without waiting for the next GOP
+
+    h264_context.idrRequested = true;   // start the new client without waiting for the next GOP
 
     while (client->connected())
     {
       uint32_t size = 0;
 
-      xSemaphoreTake(h264.mutex, portMAX_DELAY);
-      uint32_t latest = h264.seq;
+      xSemaphoreTake(h264_context.mutex, portMAX_DELAY);
+      uint32_t latest = h264_context.seq;
+      
       if (next != 0 && latest >= next && latest - next >= H264_RING_SLOTS - 1)
       {
         log_w("H.264 client %s fell behind, resyncing", client->remoteIP().toString().c_str());
         next = 0;
-        h264.idrRequested = true;
+        h264_context.idrRequested = true;
       }
 
       if (next == 0)
       {
         uint32_t slot = latest % H264_RING_SLOTS;
-        if (latest != 0 && h264.slotIdr[slot])
+        if (latest != 0 && h264_context.slotIdr[slot])
         {
           // Make sure the decoder gets SPS/PPS before the first frame
-          if (!startsWithParameterSet(h264.slots[slot], h264.slotSize[slot]))
+          if (!startsWithParameterSet(h264_context.slots[slot], h264_context.slotSize[slot]))
           {
-            memcpy(local, h264.header, h264.headerSize);
-            size = h264.headerSize;
+            memcpy(local, h264_context.header, h264_context.headerSize);
+            size = h264_context.headerSize;
           }
-          memcpy(local + size, h264.slots[slot], h264.slotSize[slot]);
-          size += h264.slotSize[slot];
+          memcpy(local + size, h264_context.slots[slot], h264_context.slotSize[slot]);
+          size += h264_context.slotSize[slot];
           next = latest + 1;
         }
       }
       else if (latest >= next)
       {
         uint32_t slot = next % H264_RING_SLOTS;
-        memcpy(local, h264.slots[slot], h264.slotSize[slot]);
-        size = h264.slotSize[slot];
+        memcpy(local, h264_context.slots[slot], h264_context.slotSize[slot]);
+        size = h264_context.slotSize[slot];
         next++;
       }
-      xSemaphoreGive(h264.mutex);
+      xSemaphoreGive(h264_context.mutex);
 
       if (size == 0)
       {
@@ -682,11 +703,13 @@ static void h264StreamTask(void *arg)
   client->stop();
   delete client;
   free(local);
-  h264.clients--;
+  h264_context.clients--;
   vTaskDelete(NULL);
 }
 
+// 
 // Hands the current connection over to a dedicated task so the web server loop is not blocked
+//
 static void startStreamClient(const char *name, std::atomic<int> &clients, TaskFunction_t task, bool available)
 {
   if (!available)
@@ -694,16 +717,19 @@ static void startStreamClient(const char *name, std::atomic<int> &clients, TaskF
     server.send(503, "text/plain", "Camera not available");
     return;
   }
+
   if (clients.load() >= CAMERA_MAX_CLIENTS)
   {
     server.send(503, "text/plain", "Too many stream clients");
     return;
   }
 
-  WiFiClient *client = new WiFiClient(server.client());
+  auto *client = new WiFiClient(server.client());
+
   log_i("%s client %s connected", name, client->remoteIP().toString().c_str());
 
   clients++;
+
   if (xTaskCreate(task, name, 4096, client, 2, NULL) != pdPASS)
   {
     clients--;
@@ -714,12 +740,14 @@ static void startStreamClient(const char *name, std::atomic<int> &clients, TaskF
 
 static void handleMjpeg()
 {
-  startStreamClient("MJPEG", video.clients, streamTask, video.fd >= 0);
+  startStreamClient("MJPEG", mjpeg_context.clients, mjpegStreamTask, 
+    mjpeg_context.fd >= 0);
 }
 
 static void handleH264()
 {
-  startStreamClient("H.264", h264.clients, h264StreamTask, video.fd >= 0 && h264.encoder);
+  startStreamClient("H.264", h264_context.clients, h264StreamTask, 
+    mjpeg_context.fd >= 0 && h264_context.encoder);
 }
 
 static void setupVideo()
@@ -733,48 +761,49 @@ static void setupVideo()
     return;
   }
 
-  if (video.pixelFormat != V4L2_PIX_FMT_JPEG && !initEncoder())
+  if (video.pixelFormat != V4L2_PIX_FMT_JPEG && !initMJpegEncoder(video, mjpeg_context))
   {
-    close(video.fd);
-    video.fd = -1;
+    close(mjpeg_context.fd);
+    mjpeg_context.fd = -1;
     return;
   }
 
-  if (!initH264Encoder())
+  if (!initH264Encoder(video, h264_context))
   {
-    h264.encoder = nullptr;       // /h264 disabled, /mjpeg keeps working
+    h264_context.encoder = nullptr;       // /h264 disabled, /mjpeg keeps working
   }
 
-  video.frameCapacity = video.pixelFormat == V4L2_PIX_FMT_JPEG
+  mjpeg_context.frameCapacity = video.pixelFormat == V4L2_PIX_FMT_JPEG
                             ? video.width * video.height * 2
-                            : video.encodeBufSize;
-  video.frame = (uint8_t *)heap_caps_malloc(video.frameCapacity, MALLOC_CAP_SPIRAM);
-  video.frameMutex = xSemaphoreCreateMutex();
-  if (!video.frame || !video.frameMutex)
+                            : mjpeg_context.encodeBufSize;
+
+  mjpeg_context.frame = (uint8_t *)heap_caps_malloc(
+    mjpeg_context.frameCapacity, 
+    MALLOC_CAP_SPIRAM);
+
+  mjpeg_context.frameMutex = xSemaphoreCreateMutex();
+  if (!mjpeg_context.frame || !mjpeg_context.frameMutex)
   {
     log_e("Out of memory for frame buffer");
-    close(video.fd);
-    video.fd = -1;
+    close(mjpeg_context.fd);
+    mjpeg_context.fd = -1;
     return;
   }
 
   // Start streaming now and keep it running (frames are only encoded while someone watches).
   int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   s_preferInternalDefaultAlloc = true;
-  int ret = ioctl(video.fd, VIDIOC_STREAMON, &type);
+  int ret = ioctl(mjpeg_context.fd, VIDIOC_STREAMON, &type);
   s_preferInternalDefaultAlloc = false;
   if (ret != 0)
   {
     log_e("VIDIOC_STREAMON failed, /mjpeg disabled");
-    close(video.fd);
-    video.fd = -1;
+    close(mjpeg_context.fd);
+    mjpeg_context.fd = -1;
     return;
   }
 
   xTaskCreate(captureTask, "camera", 4096, NULL, 5, NULL);
-  log_i("Camera streaming: MJPEG at /mjpeg%s", h264.encoder ? ", H.264 at /h264" : "");
-}
 
-static void loopVideo()
-{
+  log_i("Camera streaming: MJPEG at /mjpeg%s", h264_context.encoder ? ", H.264 at /h264" : "");
 }

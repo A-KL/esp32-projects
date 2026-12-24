@@ -3,7 +3,7 @@
 #include "storage.h"
 #include "wifi_setup.h"
 #include "web.h"
-#include "camera.h"
+#include "web_stream.h"
 
 void setup()
 {
@@ -19,5 +19,5 @@ void setup()
 void loop()
 {
   loopWebServer();
-  loopVideo();
+  // loopVideo();
 }

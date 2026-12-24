@@ -10,14 +10,14 @@ void setup()
   Serial.begin(115200);
 
   setupStorage();
-  setupVideo();       // registers /mjpeg, which must come before the static file handler
+  setupVideo();
   setupWiFi();
   setupDns();
+  setupWebStreaming();
   setupWebServer();
 }
 
 void loop()
 {
   loopWebServer();
-  // loopVideo();
 }

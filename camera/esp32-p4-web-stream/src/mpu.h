@@ -18,16 +18,62 @@
 struct mpu_state_t
 {
   bool ready = false;
-  uint32_t nextTryMs = 0;
-  uint32_t nextSampleMs = 0;
-  uint32_t nextLogMs = 0;
-  uint32_t lastSampleUs = 0;
+  
+  bool retry() const {
+    return (int32_t)(millis() - nextTryMs) < 0;
+  }
+
+  void retry_rest() {
+    nextTryMs = millis() + MPU_RETRY_MS;
+  }
+
+  private:
+    uint32_t nextTryMs = 0;
+};
+
+struct mpu_result_t {
+
+  void init() {
+     nextSampleMs = nextLogMs = millis();
+     lastSampleUs = micros();
+  }
+
+  float dt() {
+    uint32_t nowUs = micros();
+    float dt = (nowUs - lastSampleUs) * 1e-6f;
+    lastSampleUs = nowUs;
+    return dt;
+  }
+
+  bool available() const {
+    return (int32_t)(millis() - nextLogMs) >= 0;
+  }
+
+  void available_reset() {
+    nextLogMs = millis() + MPU_LOG_MS;
+  }
+
+  bool update() const {
+    return (int32_t)(millis() - nextSampleMs) >= 0;
+  }
+
+  void update_reset() {
+      nextSampleMs = millis() + MPU_SAMPLE_MS;
+  }
+
   float gyroBias[3] = {};   // rad/s
   float roll = 0, pitch = 0, yaw = 0;   // degrees
+
+  private:
+    uint32_t nextSampleMs = 0;
+    uint32_t nextLogMs = 0;
+    uint32_t lastSampleUs = 0;
 };
+
 
 static Adafruit_MPU6050 mpu;
 static mpu_state_t mpu_state;
+static mpu_result_t mpu_result;
 
 static inline void accelAngles(const sensors_event_t &a, float &roll, float &pitch)
 {
@@ -49,7 +95,7 @@ static bool setupMpu(Adafruit_MPU6050 &mpu)
   return true;
 }
 
-static bool readMpu(Adafruit_MPU6050 &mpu, mpu_state_t &s)
+static bool prepareMpuResult(Adafruit_MPU6050 &mpu, mpu_result_t &s)
 {
   // Gyro bias: average a short burst of readings (about 0.2 s)
   sensors_event_t a, g, t;
@@ -57,7 +103,9 @@ static bool readMpu(Adafruit_MPU6050 &mpu, mpu_state_t &s)
 
   for (auto i = 0; i < MPU_CALIBRATION_COUNT; i++)
   {
-    mpu.getEvent(&a, &g, &t);
+    if (!mpu.getEvent(&a, &g, &t)) {
+      return false;
+    }
     sum[0] += g.gyro.x;
     sum[1] += g.gyro.y;
     sum[2] += g.gyro.z;
@@ -70,25 +118,30 @@ static bool readMpu(Adafruit_MPU6050 &mpu, mpu_state_t &s)
   }
 
   // Start from the accelerometer angles so the filter doesn't have to converge
-  mpu.getEvent(&a, &g, &t);
+  if (!mpu.getEvent(&a, &g, &t)) 
+  {
+    return false;
+  }
 
   accelAngles(a, s.roll, s.pitch);
 
   s.yaw = 0;
-  s.lastSampleUs = micros();
+
+  s.init();
   
   return true;
 }
 
-static void updateMpu(Adafruit_MPU6050 &mpu, mpu_state_t &s)
+static bool mpu_update(Adafruit_MPU6050 &mpu, mpu_result_t &s)
 {
   sensors_event_t a, g, t;
-  mpu.getEvent(&a, &g, &t);
 
-  uint32_t nowUs = micros();
-  float dt = (nowUs - s.lastSampleUs) * 1e-6f;
-  s.lastSampleUs = nowUs;
+  if (!mpu.getEvent(&a, &g, &t))
+  {
+    return false;
+  }
 
+  float dt = s.dt();
   float gx = (g.gyro.x - s.gyroBias[0]) * RAD_TO_DEG;
   float gy = (g.gyro.y - s.gyroBias[1]) * RAD_TO_DEG;
   float gz = (g.gyro.z - s.gyroBias[2]) * RAD_TO_DEG;
@@ -101,41 +154,39 @@ static void updateMpu(Adafruit_MPU6050 &mpu, mpu_state_t &s)
   s.yaw += gz * dt;
   if (s.yaw > 180) s.yaw -= 360;
   if (s.yaw < -180) s.yaw += 360;
+
+  return true;
 }
 
-// Non-blocking: called from loop() next to the web server, so it never waits with delay()
 static void loopMpu()
 {
-  uint32_t now = millis();
-
-  if (!mpu_state.ready)
+  if (!mpu_state.ready) 
   {
-    if ((int32_t)(now - mpu_state.nextTryMs) < 0)
+    if (!mpu_state.retry()) 
     {
       return;
     }
-    if (!setupMpu(mpu))
+
+    mpu_state.ready = setupMpu(mpu) && prepareMpuResult(mpu, mpu_result);
+
+    if (!mpu_state.ready)
     {
       log_w("MPU6050 not found at 0x%02X, retrying in %d ms", MPU_I2C_ADDR, MPU_RETRY_MS);
-      mpu_state.nextTryMs = now + MPU_RETRY_MS;
+      mpu_state.retry_rest();
       return;
     }
-    readMpu(mpu, mpu_state);
     log_i("MPU6050 initialized");
-    mpu_state.ready = true;
-    mpu_state.nextSampleMs = mpu_state.nextLogMs = millis();
-    return;
   }
 
-  if ((int32_t)(now - mpu_state.nextSampleMs) >= 0)
+  if (mpu_result.update())
   {
-    mpu_state.nextSampleMs = now + MPU_SAMPLE_MS;
-    updateMpu(mpu, mpu_state);
+    mpu_update(mpu, mpu_result);
+    mpu_result.update_reset();
   }
 
-  if ((int32_t)(now - mpu_state.nextLogMs) >= 0)
+  if (mpu_result.available())
   {
-    mpu_state.nextLogMs = now + MPU_LOG_MS;
-    log_i("yaw %7.2f  pitch %7.2f  roll %7.2f", mpu_state.yaw, mpu_state.pitch, mpu_state.roll);
+    log_i("yaw %7.2f  pitch %7.2f  roll %7.2f", mpu_result.yaw, mpu_result.pitch, mpu_result.roll);
+    mpu_result.available_reset();
   }
 }

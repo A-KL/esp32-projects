@@ -15,6 +15,7 @@ void setup()
     log_e("I2C bus init failed");
     delay(1000);
   }
+  log_i("I2C bus started on SDA %d, SCL %d", I2C_SDA_PIN, I2C_SCL_PIN);
 
   setupStorage();
   setupVideo();

@@ -25,10 +25,54 @@ function setWsState(connected, text) {
   document.getElementById('wsState').textContent = text;
 }
 
+// MPU6050 panel. The board sends {"mpu":{"online":true,"yaw":..,"pitch":..,"roll":..}}
+// every 200 ms, or {"mpu":{"online":false}} every second while the sensor isn't found.
+const MPU_RANGES = { Yaw: 180, Pitch: 90, Roll: 180 };
+
+function setMpuPill(connected) {
+  document.getElementById('mpuDot').classList.toggle('on', connected);
+  document.getElementById('mpuPill').classList.toggle('ok', connected);
+  document.getElementById('mpuState').textContent = connected ? 'connected' : 'disconnected';
+}
+
+function setMpuOffline(text) {
+  setMpuPill(false);
+  document.getElementById('mpu').classList.add('offline');
+  document.getElementById('mpuMsg').textContent = text;
+}
+
+function renderMpu(m) {
+  if (!m.online) {
+    setMpuOffline('MPU6050 offline: sensor not found, retrying...');
+    return;
+  }
+  setMpuPill(true);
+  document.getElementById('mpu').classList.remove('offline');
+  for (const [name, range] of Object.entries(MPU_RANGES)) {
+    const deg = m[name.toLowerCase()];
+    document.getElementById('mpu' + name).textContent = (deg >= 0 ? '+' : '') + deg.toFixed(1) + '\u00b0';
+    const v = Math.max(-1, Math.min(1, deg / range));
+    const fill = document.getElementById('mpu' + name + 'Bar');
+    fill.style.left = (v < 0 ? 50 + v * 50 : 50) + '%';
+    fill.style.width = Math.abs(v) * 50 + '%';
+  }
+}
+
+function onWsMessage(ev) {
+  let msg;
+  try { msg = JSON.parse(ev.data); } catch (e) { return; }
+  if (msg.mpu) renderMpu(msg.mpu);
+}
+
 function connectWs() {
   ws = new WebSocket(WS_URL);
-  ws.onopen = () => { setWsState(true, 'connected'); lastSent = ''; };
-  ws.onclose = () => { setWsState(false, 'disconnected, retrying...'); setTimeout(connectWs, 1000); };
+  ws.onopen = () => { setWsState(true, 'connected'); lastSent = ''; setMpuOffline('waiting for the board...'); };
+  ws.onclose = () => {
+    setWsState(false, 'disconnected, retrying...');
+    setMpuOffline('MPU6050 offline: no connection to the board');
+    setTimeout(connectWs, 1000);
+  };
+  ws.onmessage = onWsMessage;
   ws.onerror = () => ws.close();
 }
 
@@ -46,8 +90,9 @@ function round(v) {
 function render(pad, axes, buttons, dpads) {
   document.getElementById('padDot').classList.toggle('on', !!pad);
   document.getElementById('padPill').classList.toggle('ok', !!pad);
-  document.getElementById('padState').textContent = pad ? 'connected' : 'none';
+  document.getElementById('padState').textContent = pad ? 'connected' : 'disconnected';
   document.getElementById('padName').textContent = pad ? pad.id : 'connect one and press any button';
+  document.getElementById('gamepad').classList.toggle('nopad', !pad);
 
   const axesEl = document.getElementById('axes');
   if (axesEl.children.length !== axes.length) {

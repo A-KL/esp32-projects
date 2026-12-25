@@ -35,25 +35,41 @@
       <span class="pill" id="wsPill"><span id="wsDot" class="dot"></span><span id="wsState">disconnected</span></span>
     </div>
     <div class="row">
-      <span class="n">Gamepad</span>
-      <span class="pill" id="padPill"><span id="padDot" class="dot"></span><span id="padState">none</span></span>
+      <span class="n">MPU</span>
+      <span class="pill" id="mpuPill"><span id="mpuDot" class="dot"></span><span id="mpuState">disconnected</span></span>
     </div>
     <div class="row">
+      <span class="n">Gamepad</span>
+      <span class="pill" id="padPill"><span id="padDot" class="dot"></span><span id="padState">disconnected</span></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd">Orientation &middot; MPU6050</div>
+    <div id="mpu" class="mpu offline">
+      <div class="axis"><span class="n">Yaw</span><span class="id" id="mpuYaw"></span><div class="bar"><div id="mpuYawBar"></div></div></div>
+      <div class="axis"><span class="n">Pitch</span><span class="id" id="mpuPitch"></span><div class="bar"><div id="mpuPitchBar"></div></div></div>
+      <div class="axis"><span class="n">Roll</span><span class="id" id="mpuRoll"></span><div class="bar"><div id="mpuRollBar"></div></div></div>
+      <div class="msg" id="mpuMsg">waiting for the board...</div>
+    </div>
+  </div>
+
+  <div class="card nopad" id="gamepad">
+    <div class="hd">Gamepad</div>
+    <div class="row device">
       <span class="u">Device</span>
       <span class="id" id="padName">connect one and press any button</span>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="hd">Axes</div>
-    <div id="axes"></div>
-  </div>
-
-  <div class="card">
-    <div class="hd">Buttons</div>
-    <div class="pads">
-      <div id="dpads" class="dpads"></div>
-      <div id="buttons" class="buttons"></div>
+    <div class="section">
+      <div class="sub">Axes</div>
+      <div id="axes"></div>
+    </div>
+    <div class="section">
+      <div class="sub">Buttons</div>
+      <div class="pads">
+        <div id="dpads" class="dpads"></div>
+        <div id="buttons" class="buttons"></div>
+      </div>
     </div>
   </div>
 

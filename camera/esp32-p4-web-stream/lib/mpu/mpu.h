@@ -8,7 +8,10 @@
 #include <Wire.h>
 #include <Adafruit_MPU6050.h>
 
-#define MPU_I2C_ADDR          0x68   // 0x69 if AD0 is tied high
+#ifndef MPU_I2C_ADDR
+# define MPU_I2C_ADDR          0x68   // 0x69 if AD0 is tied high
+#endif
+
 #define MPU_RETRY_MS          1000
 #define MPU_SAMPLE_MS         10     // gyro is integrated at 100 Hz
 #define MPU_LOG_MS            200
@@ -19,8 +22,9 @@ struct mpu_state_t
 {
   bool ready = false;
   
+  // True once the retry delay has passed (immediately on the first call)
   bool retry() const {
-    return (int32_t)(millis() - nextTryMs) < 0;
+    return (int32_t)(millis() - nextTryMs) >= 0;
   }
 
   void retry_rest() {
@@ -70,18 +74,7 @@ struct mpu_result_t {
     uint32_t lastSampleUs = 0;
 };
 
-
-static Adafruit_MPU6050 mpu;
-static mpu_state_t mpu_state;
-static mpu_result_t mpu_result;
-
-static inline void accelAngles(const sensors_event_t &a, float &roll, float &pitch)
-{
-  roll = atan2f(a.acceleration.y, a.acceleration.z) * RAD_TO_DEG;
-  pitch = atan2f(-a.acceleration.x, sqrtf(a.acceleration.y * a.acceleration.y + a.acceleration.z * a.acceleration.z)) * RAD_TO_DEG;
-}
-
-static bool setupMpu(Adafruit_MPU6050 &mpu)
+static bool mpu_init(Adafruit_MPU6050 &mpu)
 {
   if (!mpu.begin(MPU_I2C_ADDR, &Wire))
   {
@@ -95,7 +88,13 @@ static bool setupMpu(Adafruit_MPU6050 &mpu)
   return true;
 }
 
-static bool prepareMpuResult(Adafruit_MPU6050 &mpu, mpu_result_t &s)
+static void accel_angles(const sensors_event_t &a, float &roll, float &pitch)
+{
+  roll = atan2f(a.acceleration.y, a.acceleration.z) * RAD_TO_DEG;
+  pitch = atan2f(-a.acceleration.x, sqrtf(a.acceleration.y * a.acceleration.y + a.acceleration.z * a.acceleration.z)) * RAD_TO_DEG;
+}
+
+static bool mpu_prepare_result(Adafruit_MPU6050 &mpu, mpu_result_t &s)
 {
   // Gyro bias: average a short burst of readings (about 0.2 s)
   sensors_event_t a, g, t;
@@ -123,7 +122,7 @@ static bool prepareMpuResult(Adafruit_MPU6050 &mpu, mpu_result_t &s)
     return false;
   }
 
-  accelAngles(a, s.roll, s.pitch);
+  accel_angles(a, s.roll, s.pitch);
 
   s.yaw = 0;
 
@@ -147,7 +146,7 @@ static bool mpu_update(Adafruit_MPU6050 &mpu, mpu_result_t &s)
   float gz = (g.gyro.z - s.gyroBias[2]) * RAD_TO_DEG;
 
   float accRoll, accPitch;
-  accelAngles(a, accRoll, accPitch);
+  accel_angles(a, accRoll, accPitch);
 
   s.roll = MPU_FILTER_ALPHA * (s.roll + gx * dt) + (1 - MPU_FILTER_ALPHA) * accRoll;
   s.pitch = MPU_FILTER_ALPHA * (s.pitch + gy * dt) + (1 - MPU_FILTER_ALPHA) * accPitch;
@@ -156,37 +155,4 @@ static bool mpu_update(Adafruit_MPU6050 &mpu, mpu_result_t &s)
   if (s.yaw < -180) s.yaw += 360;
 
   return true;
-}
-
-static void loopMpu()
-{
-  if (!mpu_state.ready) 
-  {
-    if (!mpu_state.retry()) 
-    {
-      return;
-    }
-
-    mpu_state.ready = setupMpu(mpu) && prepareMpuResult(mpu, mpu_result);
-
-    if (!mpu_state.ready)
-    {
-      log_w("MPU6050 not found at 0x%02X, retrying in %d ms", MPU_I2C_ADDR, MPU_RETRY_MS);
-      mpu_state.retry_rest();
-      return;
-    }
-    log_i("MPU6050 initialized");
-  }
-
-  if (mpu_result.update())
-  {
-    mpu_update(mpu, mpu_result);
-    mpu_result.update_reset();
-  }
-
-  if (mpu_result.available())
-  {
-    log_i("yaw %7.2f  pitch %7.2f  roll %7.2f", mpu_result.yaw, mpu_result.pitch, mpu_result.roll);
-    mpu_result.available_reset();
-  }
 }

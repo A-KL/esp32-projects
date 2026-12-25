@@ -254,9 +254,3 @@ static void releaseCameraFrame(camera_t& camera, camera_frame_t& frame)
 {
   ioctl(camera.fd, VIDIOC_QBUF, &frame.buf);
 }
-
-
-// static bool setupVideo()
-// {
-
-// }

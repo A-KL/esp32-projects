@@ -51,10 +51,21 @@ header svg { flex: none; }
 .bar { height: 8px; background: #000; border: 1px solid var(--edge); border-radius: 6px; position: relative; overflow: hidden; }
 .bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--edge); }
 .bar > div { position: absolute; top: 0; bottom: 0; left: 50%; background: var(--blue); }
-#axes:empty::before, #buttons:empty::before { content: 'Connect a gamepad and press any button'; font-size: 13px; color: var(--muted); }
-#buttons:empty::before { content: 'No buttons yet'; }
+
+/* MPU6050 orientation: angle rows when online, a message otherwise */
+.mpu .axis { grid-template-columns: 64px 64px 1fr; }
+.mpu .axis:nth-last-child(2) { border-bottom: 0; }   /* last angle row, the message follows it */
+.mpu.offline .axis { display: none; }
+.mpu:not(.offline) .msg { display: none; }
+.msg { font-size: 13px; color: var(--muted); padding: 4px 0; }
 
 /* D-pad and buttons */
+/* Gamepad panel: device line, then Axes and Buttons sections (hidden until a gamepad connects) */
+.device { margin-bottom: 4px; }
+.sub { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 8px 0 2px; }
+.section + .section .sub { margin-top: 12px; }
+.nopad .section { display: none; }
+.nopad .device { border-bottom: 0; margin-bottom: 0; }
 .pads { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .dpads { display: flex; gap: 16px; }
 .dpads:empty { display: none; }

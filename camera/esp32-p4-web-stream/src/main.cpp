@@ -4,7 +4,7 @@
 #include "wifi_setup.h"
 #include "web.h"
 #include "web_stream.h"
-#include "mpu.h"
+#include "web_mpu.h"
 
 void setup()
 {
@@ -15,7 +15,6 @@ void setup()
     log_e("I2C bus init failed");
     delay(1000);
   }
-  log_i("I2C bus started on SDA %d, SCL %d", I2C_SDA_PIN, I2C_SCL_PIN);
 
   setupStorage();
   setupVideo();
@@ -27,6 +26,7 @@ void setup()
 
 void loop()
 {
-  loopWebServer();
   loopMpu();
+  loopWebServer();
+  loopWebMpu();
 }

@@ -26,7 +26,7 @@ function setWsState(connected, text) {
 }
 
 // MPU6050 panel. The board sends {"mpu":{"online":true,"yaw":..,"pitch":..,"roll":..}}
-// every 200 ms, or {"mpu":{"online":false}} every second while the sensor isn't found.
+// every 200 ms, or {"mpu":{"online":false}} every 5 s while the sensor isn't found.
 const MPU_RANGES = { Yaw: 180, Pitch: 90, Roll: 180 };
 
 function setMpuPill(connected) {

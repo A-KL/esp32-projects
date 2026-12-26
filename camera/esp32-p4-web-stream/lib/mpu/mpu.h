@@ -31,9 +31,20 @@ struct mpu_result_t {
     uint32_t lastSampleUs = 0;
 };
 
+static bool ping(uint8_t address) 
+{
+  Wire.beginTransmission(address);
+  return Wire.endTransmission() == 0;
+}
+
 static bool mpu_init(Adafruit_MPU6050 &mpu)
 {
-  if (!mpu.begin(MPU_I2C_ADDR, &Wire))
+  // One address probe first: Adafruit_MPU6050::begin() probes 5 times with delays on every
+  // attempt, and those unanswered transfers on the bus the camera's SCCB shares crash the camera.
+  Wire.beginTransmission(MPU_I2C_ADDR);
+  bool present = Wire.endTransmission() == 0;
+
+  if (!present || !mpu.begin(MPU_I2C_ADDR, &Wire))
   {
     return false;
   }

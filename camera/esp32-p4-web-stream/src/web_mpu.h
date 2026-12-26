@@ -6,7 +6,7 @@
 
 #include "web.h"
 
-#define MPU_RETRY_MS          1000
+#define MPU_RETRY_MS          5000
 #define MPU_SAMPLE_HZ         100     // gyro is integrated at 100 Hz
 #define MPU_LOG_MS            200
 
@@ -47,6 +47,8 @@ static void loopMpu()
     {
       return; // wait more
     }
+
+
     mpu_ready = mpu_init(mpu) && mpu_prepare_result(mpu, mpu_data);
 
     init_delay.reset();

@@ -1,3 +1,4 @@
+#include <Arduino.h>
 #include <sbus.h>
 
 #include <lv_tft_espi.h>

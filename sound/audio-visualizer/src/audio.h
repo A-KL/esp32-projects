@@ -73,7 +73,7 @@ MultiOutput all_out;
 MultiOutput raw_out;
 
 // Equalizer3Bands eq(convert);
-NumberFormatConverterStream convert(outs[ActiveAudioPort]); //speakers_out[I2S_DEFAULT]
+NumberFormatConverterStream convert(outs[ActiveAudioPort]);
 
 LogarithmicVolumeControl lvc(0.1);
 VolumeStream volume_out(convert);

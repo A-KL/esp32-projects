@@ -28,5 +28,5 @@ void loop()
 {
   loopMpu();
   loopWebServer();
-  loopWebMpu();
+  // loopWebMpu();
 }

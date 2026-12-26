@@ -64,14 +64,16 @@ static void loopMpu()
     }
     mpu_result.update_reset();
   }
-}
-
-static void loopWebMpu()
-{
+  
   if (mpu_result.available())
   {
     log_i("yaw %7.2f  pitch %7.2f  roll %7.2f", mpu_result.yaw, mpu_result.pitch, mpu_result.roll);
     sendMpuData(mpu_result);
     mpu_result.available_reset();
   }
+}
+
+static void loopWebMpu()
+{
+
 }

@@ -13,12 +13,14 @@
 #include "motor.h"
 #include "imu.h"
 #include "buttons.h"
+#include "power.h"
 
-bfs::SbusRx sbus_rx(&Serial1);
-std::array<int16_t, bfs::SbusRx::NUM_CH()> sbus_data;
+#ifdef INPUT_SBUS
+bfs::SbusRx sbus_rx(&Serial1, 16, 17, true);
+bfs::SbusData sbus_data;
+#endif
 
 const int ch_count = 8;
-
 const int ch_min_value = 200;
 const int ch_max_value = 1800;
 const int ch_max_count = 8;
@@ -49,11 +51,10 @@ void setup()
 
   enow_init();
   setupRadio();
-  // sbus_rx.Begin(16, 17);
   controller_init();
 
   // I2C
-  hal_i2c_init();
+  motor_init();
 }
 
 void loop()
@@ -90,23 +91,25 @@ void loop()
   }
 
   // SBUS 
+#ifdef INPUT_SBUS
   if (sbus_rx.Read())
   {
-    sbus_data = sbus_rx.ch();
+    sbus_data = sbus_rx.data();
 
     for (uint8_t i = 0; i < ch_max_count; i++)
     {
-      sbus_values.setValue(i, percentage(sbus_data[i]));
+      sbus_values.setValue(i, percentage(sbus_data.ch[i]));
       //inputs[i] = sbus_data[i];
     }
 
-    left_speed = map(sbus_data[2], ch_min_value, ch_max_value, -255, 255);
-    right_speed = map(sbus_data[1], ch_min_value, ch_max_value, 255, -255);
+    left_speed = map(sbus_data.ch[2], ch_min_value, ch_max_value, -255, 255);
+    right_speed = map(sbus_data.ch[1], ch_min_value, ch_max_value, 255, -255);
   }
   else
   {
     sbus_values.clearValues();
   }
+#endif
 
   if (RF24_IsReceived())
   {
@@ -161,16 +164,13 @@ void loop()
   motor_loop(left_speed, right_speed);
 
   // Acc
-  // int16_t temp = 0;
+  float temp = 0;
   float pitch = 0;
   float roll = 0;
   float yaw = 0;
 
-  if (imu_get_ahrs(pitch, roll, yaw)) 
+  if (imu_get_ahrs(pitch, roll, yaw, temp)) 
   {
-    // imu.getTempAdc(&temp);
-    // imu.getAhrsData(&pitch, &roll, &yaw);
-  //  // power_values.setText(3, "temp %.2f", temp);
     acc_values.setValue(0, yaw);
     acc_values.setValue(1, pitch);
     acc_values.setValue(2, roll);

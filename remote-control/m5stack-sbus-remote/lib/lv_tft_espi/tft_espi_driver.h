@@ -13,8 +13,8 @@ void lcd_init(uint32_t color = TFT_BLACK)
 
 void lcd_display(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t *data)
 {
-    tft.startWrite();
-    tft.setAddrWindow(x, y, w, h);
-    tft.pushColors(data, w * h, true );
-    tft.endWrite();
+  tft.startWrite();
+  tft.setAddrWindow(x, y, w, h);
+  tft.pushColors(data, w * h, true);
+  tft.endWrite();
 }

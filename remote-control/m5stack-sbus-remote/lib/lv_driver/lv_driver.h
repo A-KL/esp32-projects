@@ -52,12 +52,12 @@ void lv_driver_init()
 
   lv_disp_drv_register(&disp_drv);
 
-    /*Initialize the (dummy) input device driver*/
-    // stc lv_indev_drv_t indev_drv;
-    // lv_indev_drv_init( &indev_drv );
-    // indev_drv.type = LV_INDEV_TYPE_POINTER;
-    // indev_drv.read_cb = my_touchpad_read;
-    // lv_indev_drv_register( &indev_drv );ati
+  /*Initialize the (dummy) input device driver*/
+  // stc lv_indev_drv_t indev_drv;
+  // lv_indev_drv_init( &indev_drv );
+  // indev_drv.type = LV_INDEV_TYPE_POINTER;
+  // indev_drv.read_cb = my_touchpad_read;
+  // lv_indev_drv_register( &indev_drv );ati
 
   xTaskCreate(lv_lcd_timer_tick, "lv_tick_thread", 2048, NULL, tskIDLE_PRIORITY, &lv_tick_task);
 }

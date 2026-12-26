@@ -2,8 +2,6 @@
 
 #include <esp_log.h>
 
-#include <Adafruit_INA219.h>
-
 #include <lego_plus_driver.h>
 #include <GoPlus2.h>
 
@@ -11,13 +9,6 @@
 
 static bool motor_driver_connected = false;
 static bool motor_driver_v2_connected = false;
-
-static bool ina219_output_connected = false;
-static bool ina219_input_connected = false;
-
-Adafruit_INA219 ina219_output(INA219_ADDRESS);
-Adafruit_INA219 ina219_input(INA219_ADDRESS + 1);
-
 
 GoPlus2 goPlus;
 
@@ -34,7 +25,7 @@ void motor_init()
 
 int32_t motor_read_encoder(uint8_t index)
 {
-    return motor_driver_connected ? readEncoder(index) : 0l;
+  return motor_driver_connected ? readEncoder(index) : 0l;
 }
 
 bool motor_loop(int16_t left_speed, int16_t right_speed)
@@ -73,19 +64,4 @@ bool motor_loop(int16_t left_speed, int16_t right_speed)
   }
 
   return motor_driver_connected || motor_driver_v2_connected;
-}
-
-void hal_i2c_init()
-{
-  motor_init();
-
-  if (!ina219_output.begin()) {
-    log_i("Failed to find output INA219 chip");
-    ina219_output_connected = false;
-  }
-
-  if (!ina219_input.begin()) {
-    log_i("Failed to find input INA219 chip");
-    ina219_input_connected = false;
-  }
 }

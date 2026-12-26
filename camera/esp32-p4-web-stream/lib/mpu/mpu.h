@@ -1,9 +1,5 @@
 #pragma once
 
-// MPU6050 on the shared I2C bus (Wire, GPIO7/GPIO8; opened in camera.h).
-// Pitch and roll come from a complementary filter of gyro and accelerometer.
-// Yaw is integrated gyro only: the MPU6050 has no magnetometer, so it drifts over time.
-
 #include <Arduino.h>
 #include <Wire.h>
 #include <Adafruit_MPU6050.h>
@@ -12,33 +8,12 @@
 # define MPU_I2C_ADDR          0x68   // 0x69 if AD0 is tied high
 #endif
 
-#define MPU_RETRY_MS          1000
-#define MPU_SAMPLE_MS         10     // gyro is integrated at 100 Hz
-#define MPU_LOG_MS            200
 #define MPU_FILTER_ALPHA      0.98f  // share of gyro in pitch/roll
 #define MPU_CALIBRATION_COUNT 100    // gyro bias samples at start, keep the sensor still
-
-struct mpu_state_t
-{
-  bool ready = false;
-  
-  // True once the retry delay has passed (immediately on the first call)
-  bool retry() const {
-    return (int32_t)(millis() - nextTryMs) >= 0;
-  }
-
-  void retry_rest() {
-    nextTryMs = millis() + MPU_RETRY_MS;
-  }
-
-  private:
-    uint32_t nextTryMs = 0;
-};
 
 struct mpu_result_t {
 
   void init() {
-     nextSampleMs = nextLogMs = millis();
      lastSampleUs = micros();
   }
 
@@ -49,28 +24,10 @@ struct mpu_result_t {
     return dt;
   }
 
-  bool available() const {
-    return (int32_t)(millis() - nextLogMs) >= 0;
-  }
-
-  void available_reset() {
-    nextLogMs = millis() + MPU_LOG_MS;
-  }
-
-  bool update() const {
-    return (int32_t)(millis() - nextSampleMs) >= 0;
-  }
-
-  void update_reset() {
-      nextSampleMs = millis() + MPU_SAMPLE_MS;
-  }
-
   float gyroBias[3] = {};   // rad/s
   float roll = 0, pitch = 0, yaw = 0;   // degrees
 
   private:
-    uint32_t nextSampleMs = 0;
-    uint32_t nextLogMs = 0;
     uint32_t lastSampleUs = 0;
 };
 

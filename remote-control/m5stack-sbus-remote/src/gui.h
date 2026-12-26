@@ -22,6 +22,7 @@ auto d = layout.get(0, 0, 3);
 
 WidgetPanel sbus_panel(margin, margin * 1, WidgetPanel::Large, "sbus", COLOR_DARK_GRAY);
 WidgetPanel ps_panel(margin, margin * 2 + sbus_panel.Height, WidgetPanel::Small, "ps4", TFT_BLUE, TFT_DARKGREEN);
+WidgetPanel xbox_panel(margin, margin * 2 + sbus_panel.Height, WidgetPanel::Small, "xbox", TFT_BLUE, TFT_DARKGREEN);
 
 WidgetPanel nrf42_panel(margin * 2 + sbus_panel.Width, margin, WidgetPanel::Small, "nrf42", COLOR_DARK_RED, COLOR_RED);
 WidgetPanel encoders_panel(margin * 2 + sbus_panel.Width, margin * 2 + nrf42_panel.Height, WidgetPanel::Medium, "encoders", COLOR_DARK_MAGENTA, COLOR_MAGENTA);
@@ -32,6 +33,7 @@ WidgetPanel esp_now_panel(margin * 3 + sbus_panel.Width * 2, margin * 2 + power_
 
 WidgetList<8> sbus_values(sbus_panel, widget_title_margin, widget_title_h, COLOR_DARK_GRAY);
 WidgetList<2> ps_values(ps_panel, widget_title_margin, widget_title_h, TFT_BLUE);
+WidgetList<2> xbox_values(xbox_panel, widget_title_margin, widget_title_h, COLOR_DARK_GREEN);
 
 WidgetList<2> nrf42_values(nrf42_panel, widget_title_margin, widget_title_h, COLOR_DARK_RED);
 WidgetList<4> encoder_values(encoders_panel, widget_title_margin, widget_title_h, COLOR_DARK_MAGENTA);
@@ -76,6 +78,7 @@ void gui_render()
 {
   sbus_values.render(spr);
   ps_values.render(spr);
+  xbox_values.render(spr);
   nrf42_values.render(spr);
   encoder_values.render(spr);
   motors_values.render(spr);

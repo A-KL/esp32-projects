@@ -3,7 +3,7 @@
 #include <esp_log.h>
 
 #include <Adafruit_INA219.h>
-#include <MPU6886.h>
+
 #include <lego_plus_driver.h>
 #include <GoPlus2.h>
 
@@ -18,7 +18,7 @@ static bool ina219_input_connected = false;
 Adafruit_INA219 ina219_output(INA219_ADDRESS);
 Adafruit_INA219 ina219_input(INA219_ADDRESS + 1);
 
-MPU6886 imu;
+
 GoPlus2 goPlus;
 
 void motor_init()
@@ -78,8 +78,6 @@ bool motor_loop(int16_t left_speed, int16_t right_speed)
 void hal_i2c_init()
 {
   motor_init();
-
-  imu.Init();
 
   if (!ina219_output.begin()) {
     log_i("Failed to find output INA219 chip");

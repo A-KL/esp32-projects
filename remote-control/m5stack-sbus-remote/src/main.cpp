@@ -11,6 +11,7 @@
 #include "enow.h"
 #include "controller.h"
 #include "motor.h"
+#include "imu.h"
 #include "buttons.h"
 
 bfs::SbusRx sbus_rx(&Serial1);
@@ -48,7 +49,7 @@ void setup()
 
   enow_init();
   setupRadio();
-  sbus_rx.Begin(16, 17);
+  // sbus_rx.Begin(16, 17);
   controller_init();
 
   // I2C
@@ -159,20 +160,19 @@ void loop()
   // Motor
   motor_loop(left_speed, right_speed);
 
-//   // Acc
-//   int16_t temp = 0;
-//   float pitch = 0;
-//   float roll = 0;
-//   float yaw = 0;
+  // Acc
+  // int16_t temp = 0;
+  float pitch = 0;
+  float roll = 0;
+  float yaw = 0;
 
-//   imu.getTempAdc(&temp);
-//   imu.getAhrsData(&pitch, &roll, &yaw);
-
-//   log_d("MPU6886 Temp: %d", temp);
-//   log_d("MPU6886 pitch: %f roll: %f yaw: %f", pitch, roll, yaw);
-
-//  // power_values.setText(3, "temp %.2f", temp);
-//   power_values.setText(3, "p %.2f", pitch);
-//   power_values.setText(4, "r %.2f", roll);
-//   power_values.setText(5, "y %.2f", yaw);
+  if (imu_get_ahrs(pitch, roll, yaw)) 
+  {
+    // imu.getTempAdc(&temp);
+    // imu.getAhrsData(&pitch, &roll, &yaw);
+  //  // power_values.setText(3, "temp %.2f", temp);
+    acc_values.setValue(0, yaw);
+    acc_values.setValue(1, pitch);
+    acc_values.setValue(2, roll);
+  }
 }

@@ -12,12 +12,13 @@ WidgetPanel<8> esp_now_values;
 WidgetPanel<8> sbus_values;
 WidgetPanel<8> nrf42_values;
 WidgetPanel<8> ps_values;
+WidgetPanel<8> xbox_values;
 
 WidgetPanel<4> encoder_values;
 WidgetPanel<4> motor_values;
 
 WidgetPanel<3> power_values;
-WidgetPanel<3> acc_values; //TODO
+WidgetPanel<3> acc_values;
 
 lv_obj_t *ui_tab_view = NULL;
 
@@ -112,14 +113,15 @@ void lv_ui_screen_init(lv_obj_t *ui_screen)
     motor_values.init(ui_tab_page_outputs, "motors", 0x00C821, 0x000000, 85);
     encoder_values.init(ui_tab_page_outputs, "encoders", 0xEF0035, 0x000000,  85);
     ps_values.init(ui_tab_page_outputs, "ps", 0x0000FF, 0x000000, 150);
+    xbox_values.init(ui_tab_page_outputs, "xbox", 0x0000FF, 0x000000, 150);
 
     /* Page Telemetry */
     
-    power_values.init(ui_tab_page_outputs, "power", 0xDE8A00, 0x000000, 70);
+    power_values.init(ui_tab_page_telemetry, "power", 0xDE8A00, 0x000000, 70);
     power_values.setLabels(power_labels);
 
-    acc_values.init(ui_tab_page_outputs, "acc", 0xB02B06, 0x000000, 70);
-    power_values.setLabels(acc_labels);
+    acc_values.init(ui_tab_page_telemetry, "acc", 0xB02B06, 0x000000, 70);
+    acc_values.setLabels(acc_labels);
 }
 
 void lv_ui_screen_destroy()

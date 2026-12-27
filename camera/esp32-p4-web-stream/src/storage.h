@@ -20,9 +20,11 @@
 #define WEB_ROOT              "/wwwroot"
 
 #if (STORAGE_MODE == 0)
-  using WebFS = LittleFS;
+  // Straight from flash: unsafe while the camera runs (see above)
+  static fs::FS &WebFS = LittleFS;
 #elif (STORAGE_MODE == 1)
-  fs::MemoryCacheFS WebFS(&LittleFS);
+  // WEB_ROOT copied into PSRAM at boot; LittleFS is unmounted afterwards
+  static fs::MemoryCacheFS WebFS(&LittleFS);
 #elif (STORAGE_MODE == 2)
 
 #endif
@@ -99,10 +101,19 @@ static std::vector<file_t> files; // otherwise: the PSRAM copy of LittleFS WEB_R
 // The SD card is used if it mounts and has WEB_ROOT/index.html. Call before setupVideo().
 static void setupStorage()
 {
-  if (!WebFS.begin(false, WEB_ROOT))
+  if (!LittleFS.begin(false))
   {
     log_e("LittleFS mount failed. Did you upload the filesystem image?");
+    return;
   }
+
+#if (STORAGE_MODE == 1)
+  if (!WebFS.begin(WEB_ROOT))
+  {
+    log_e("No web files cached from LittleFS %s", WEB_ROOT);
+  }
+  LittleFS.end();   // nothing reads the flash from here on
+#endif
 
   // if (SD_MMC.begin())
   // {

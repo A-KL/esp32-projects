@@ -16,7 +16,7 @@ void setup()
     delay(1000);
   }
 
-  setupStorage();   // web files -> PSRAM; no flash reads once the camera runs (storage.h)
+  setupStorage();
   setupWiFi();
   setupDns();
   setupVideo();

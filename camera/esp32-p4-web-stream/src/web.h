@@ -1,15 +1,35 @@
 #pragma once
 
+#include <map>
+
 #include <WebServer.h>
 #include <WebSocketsServer.h>
-#include <LittleFS.h>
 
-// Contents of data/ are uploaded to the flash filesystem ("Upload Filesystem Image"),
-// so data/wwwroot/index.html ends up at /wwwroot/index.html on LittleFS.
-static const char *WWW_ROOT = "/wwwroot/";
+#include "storage.h"
 
 WebServer server(80);
 WebSocketsServer webSocket(81);
+
+static std::map<const char*, const char*> types = { 
+  { ".html", "text/html" },
+  { ".js", "application/javascript" },
+  { ".css", "text/css" },
+  { ".wasm", "application/wasm" },    // lets the browser compile it while downloading
+  { ".woff2", "font/woff2" },
+  { ".txt", "text/plain" },
+};
+
+static const char *findContentType(const String &uri)
+{
+  for (auto &t : types)
+  {
+    if (uri.endsWith(t.first))
+    {
+      return t.second;
+    }
+  }
+  return "application/octet-stream";
+}
 
 static void onWebSocketEvent(uint8_t client, WStype_t type, uint8_t *payload, size_t length)
 {
@@ -30,31 +50,67 @@ static void onWebSocketEvent(uint8_t client, WStype_t type, uint8_t *payload, si
   }
 }
 
-static void setupWebServer()
+// avc.wasm is big and never changes; the rest is revalidated so edits show up
+static void sendCacheHeader(const String &uri)
 {
-  // Routes are matched in registration order and the catch-all static handler below matches
-  // every path, so endpoints like /mjpeg must be registered (setupVideo) before this is called.
-  server.serveStatic("/", LittleFS, "/wwwroot/index.html", "no-cache");   // exact "/" (the default would be index.htm)
+  server.sendHeader("Cache-Control", uri.endsWith(".wasm") ? "max-age=86400" : "no-cache");
+}
 
-  // WebServer's MIME table has no .wasm; the right type lets the browser compile it while downloading
-  server.on("/broadway/avc.wasm", HTTP_GET, []() {
-    File f = LittleFS.open("/wwwroot/broadway/avc.wasm", "r");
-    if (!f)
+static void sendNotFound()
+{
+  server.send(404, "text/plain", "Not found: " + server.uri());
+}
+
+static void sendFile(const String& uri)
+{
+  // Web files never come from the internal flash once the camera runs (see storage.h).
+  // Routes registered with server.on() (/mjpeg, /h264) are matched before onNotFound.
+  if (sdWebRoot)
+  {
+    File f = SD_MMC.open(WEB_ROOT + uri, FILE_READ);
+    if (!f || f.isDirectory())
     {
-      server.send(404, "text/plain", "Not found");
+      sendNotFound();
       return;
     }
-    server.sendHeader("Cache-Control", "max-age=86400");
-    server.streamFile(f, "application/wasm");
+    sendCacheHeader(uri);
+    server.streamFile(f, findContentType(uri));
     f.close();
-  });
+  }
+  else
+  {
+    for (const file_t &file : files)
+    {
+      if (file.path.compareTo(uri) == 0) {
+        sendCacheHeader(file.path);
+        server.send_P(200, findContentType(file.path), (PGM_P)file.data, file.size);
+      }
+    }
+    sendNotFound();
+    return;
+  }
+}
 
-  server.serveStatic("/", LittleFS, WWW_ROOT, "no-cache");                // everything else under /wwwroot
+static void handleFiles()
+{
+  String uri = server.uri();
+  if (uri.endsWith("/"))
+  {
+    uri += "index.html";
+  }
+  if (server.method() != HTTP_GET || uri.indexOf("..") >= 0)
+  {
+    sendNotFound();
+    return;
+  }
 
-  server.onNotFound([]() {
-    server.send(404, "text/plain", "Not found: " + server.uri());
-  });
+  sendFile(uri);
+}
 
+static void setupWebServer()
+{
+  //server.serveStatic("/", LittleFS, "/wwwroot/index.html", "no-cache");   // exact "/" (the default would be index.htm)
+  server.onNotFound(handleFiles);
   server.begin();
   log_i("HTTP server started");
 

@@ -221,6 +221,85 @@ async function connectVideo() {
   }
 }
 
+// On-screen sticks, sent in the gamepad message format: {"axes":[lx,ly,rx,ry]}
+// Axes 0/1 are the left stick and 2/3 the right one, as in the standard gamepad mapping.
+// Values are -1..1 (two decimals): right is positive and up is negative, like a gamepad. Sent at most every SEND_INTERVAL_MS,
+// and immediately (as zeros for that stick) when a stick is released.
+const STICK_TRAVEL = 0.30;   // knob travel as a share of the base width
+const STICK_AXES = { left: 0, right: 2 };   // index of the stick's x axis in "axes"
+
+const screenAxes = [0, 0, 0, 0];
+let screenSent = screenAxes.join();
+let screenLastSend = 0;
+let screenPending = null;
+
+function sendScreenAxes(force) {
+  if (screenAxes.join() === screenSent) return;
+  const wait = SEND_INTERVAL_MS - (performance.now() - screenLastSend);
+  if (!force && wait > 0) {
+    // Too soon: send the latest values once the interval is over, so the final position isn't lost
+    if (!screenPending) screenPending = setTimeout(() => { screenPending = null; sendScreenAxes(true); }, wait);
+    return;
+  }
+  clearTimeout(screenPending);
+  screenPending = null;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ axes: screenAxes }));
+    screenSent = screenAxes.join();
+    screenLastSend = performance.now();
+  }
+}
+
+function setupStick(el) {
+  const name = el.dataset.stick;
+  const axis = STICK_AXES[name];
+  const knob = el.querySelector('.knob');
+  const outX = document.getElementById(name + 'StickX');
+  const outY = document.getElementById(name + 'StickY');
+  let pointerId = null;
+
+  function setValue(x, y, force) {
+    screenAxes[axis] = x;
+    screenAxes[axis + 1] = y;
+    outX.textContent = (x > 0 ? '+' : '') + x.toFixed(2);
+    outY.textContent = (y > 0 ? '+' : '') + y.toFixed(2);
+    sendScreenAxes(force);
+  }
+
+  function move(e) {
+    const r = el.getBoundingClientRect();
+    const travel = r.width * STICK_TRAVEL;
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const dist = Math.hypot(dx, dy);
+    if (dist > travel) { dx *= travel / dist; dy *= travel / dist; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const round = (v) => Math.round(v * 100) / 100 || 0;   // || 0 turns -0 into 0
+    setValue(round(dx / travel), round(dy / travel), false);
+  }
+
+  function release(e) {
+    if (e.pointerId !== pointerId) return;
+    pointerId = null;
+    el.classList.remove('active');
+    knob.style.transform = '';
+    setValue(0, 0, true);
+  }
+
+  el.addEventListener('pointerdown', (e) => {
+    if (pointerId !== null) return;   // one finger per stick; the other stick takes the other finger
+    pointerId = e.pointerId;
+    try { el.setPointerCapture(pointerId); } catch (err) { /* keep tracking without capture */ }
+    el.classList.add('active');
+    move(e);
+  });
+  el.addEventListener('pointermove', (e) => { if (e.pointerId === pointerId) move(e); });
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+}
+
+document.querySelectorAll('.stick').forEach(setupStick);
+
 connectWs();
 connectVideo();
 requestAnimationFrame(tick);

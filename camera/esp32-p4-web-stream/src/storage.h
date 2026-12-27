@@ -5,10 +5,6 @@
 #include <MemoryCacheFS.h>
 #include <SD_MMC.h>
 
-// #include "esp_heap_caps.h"
-
-#define WEB_ROOT "/wwwroot"
-
 #if (STORAGE_MODE == 0)
   // Straight from flash: unsafe while the camera runs (see above)
   static fs::FS &WebFS = LittleFS;
@@ -24,9 +20,15 @@ static bool SdInUse = false;
 static void setupStorage()
 {
 #if (STORAGE_MODE == 2)
-  if (SD_MMC.begin(WEB_ROOT) && SD_MMC.exists("/index.html"))
+  if (SD_MMC.begin())
   {
-    log_i("Web files: SD card %s (%llu MB card)", WEB_ROOT, SD_MMC.cardSize() / (1024 * 1024));
+    log_i("Web files: SD card (%llu MB card)", SD_MMC.cardSize() / (1024 * 1024));
+
+    // if(!SD_MMC.exists(WEB_ROOT "/index.html"))
+    // {
+    //   log_e("SD: File doesn't exist");
+    // }
+
   }
   else
   {
@@ -35,16 +37,16 @@ static void setupStorage()
   return;
 #endif
 
-  if (!LittleFS.begin(false, WEB_ROOT))
+  if (!LittleFS.begin(false))
   {
     log_e("LittleFS mount failed. Did you upload the filesystem image?");
     return;
   }
 
 #if (STORAGE_MODE == 1)
-  if (!WebFS.begin(WEB_ROOT))
+  if (!WebFS.begin())
   {
-    log_e("No web files cached from LittleFS %s", WEB_ROOT);
+    log_e("No web files cached from LittleFS");
   }
   LittleFS.end();   // nothing reads the flash from here on
 #endif

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <map>
-
 #include <WebServer.h>
 #include <WebSocketsServer.h>
 
@@ -9,27 +7,6 @@
 
 WebServer server(80);
 WebSocketsServer webSocket(81);
-
-static std::map<const char*, const char*> types = { 
-  { ".html", "text/html" },
-  { ".js", "application/javascript" },
-  { ".css", "text/css" },
-  { ".wasm", "application/wasm" },    // lets the browser compile it while downloading
-  { ".woff2", "font/woff2" },
-  { ".txt", "text/plain" },
-};
-
-static const char *findContentType(const String &uri)
-{
-  for (auto &t : types)
-  {
-    if (uri.endsWith(t.first))
-    {
-      return t.second;
-    }
-  }
-  return "application/octet-stream";
-}
 
 static void onWebSocketEvent(uint8_t client, WStype_t type, uint8_t *payload, size_t length)
 {
@@ -48,63 +25,6 @@ static void onWebSocketEvent(uint8_t client, WStype_t type, uint8_t *payload, si
     default:
       break;
   }
-}
-
-// avc.wasm is big and never changes; the rest is revalidated so edits show up
-static void sendCacheHeader(const String &uri)
-{
-  server.sendHeader("Cache-Control", uri.endsWith(".wasm") ? "max-age=86400" : "no-cache");
-}
-
-static void sendNotFound()
-{
-  server.send(404, "text/plain", "Not found: " + server.uri());
-}
-
-static void sendFile(const String& uri)
-{
-  // Web files never come from the internal flash once the camera runs (see storage.h).
-  // Routes registered with server.on() (/mjpeg, /h264) are matched before onNotFound.
-  if (sdWebRoot)
-  {
-    File f = SD_MMC.open(WEB_ROOT + uri, FILE_READ);
-    if (!f || f.isDirectory())
-    {
-      sendNotFound();
-      return;
-    }
-    sendCacheHeader(uri);
-    server.streamFile(f, findContentType(uri));
-    f.close();
-  }
-  else
-  {
-    for (const file_t &file : files)
-    {
-      if (file.path.compareTo(uri) == 0) {
-        sendCacheHeader(file.path);
-        server.send_P(200, findContentType(file.path), (PGM_P)file.data, file.size);
-      }
-    }
-    sendNotFound();
-    return;
-  }
-}
-
-static void handleFiles()
-{
-  String uri = server.uri();
-  if (uri.endsWith("/"))
-  {
-    uri += "index.html";
-  }
-  if (server.method() != HTTP_GET || uri.indexOf("..") >= 0)
-  {
-    sendNotFound();
-    return;
-  }
-
-  sendFile(uri);
 }
 
 static void setupWebServer()
@@ -138,14 +58,6 @@ static void setupWebServer()
   webSocket.begin();
   webSocket.onEvent(onWebSocketEvent);
   log_i("WebSocket server started on port 81");
-
-  // server.onNotFound(handleFiles);
-  // server.begin();
-  // log_i("HTTP server started");
-
-  // webSocket.begin();
-  // webSocket.onEvent(onWebSocketEvent);
-  // log_i("WebSocket server started on port 81");
 }
 
 static void loopWebServer()

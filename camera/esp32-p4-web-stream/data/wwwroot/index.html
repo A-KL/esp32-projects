@@ -24,7 +24,7 @@
   <div class="stage">
     <div class="card stick-card a-lstick">
       <div class="hd">Left stick</div>
-      <div class="stick" data-stick="left">
+      <div class="stick disabled" data-stick="left">
         <svg class="stick-base" viewBox="0 0 200 200" aria-hidden="true">
           <circle cx="100" cy="100" r="99" class="seg"/>
           <path d="M30 30 L170 170 M170 30 L30 170" class="gap"/>
@@ -65,6 +65,10 @@
         <span class="pill" id="wsPill"><span id="wsDot" class="dot"></span><span id="wsState">disconnected</span></span>
       </div>
       <div class="row">
+        <span class="n">Control</span>
+        <span class="pill" id="rolePill"><span id="roleDot" class="dot"></span><span id="roleState">view only</span></span>
+      </div>
+      <div class="row">
         <span class="n">MPU</span>
         <span class="pill" id="mpuPill"><span id="mpuDot" class="dot"></span><span id="mpuState">disconnected</span></span>
       </div>
@@ -76,7 +80,7 @@
 
     <div class="card stick-card a-rstick">
       <div class="hd">Right stick</div>
-      <div class="stick" data-stick="right">
+      <div class="stick disabled" data-stick="right">
         <svg class="stick-base" viewBox="0 0 200 200" aria-hidden="true">
           <circle cx="100" cy="100" r="99" class="seg"/>
           <path d="M30 30 L170 170 M170 30 L30 170" class="gap"/>

@@ -3,6 +3,9 @@ const SEND_INTERVAL_MS = 50;   // max 20 updates per second
 const DEADZONE = 0.05;
 
 let ws = null;
+// Only the board's WebSocket client #0 controls: the board says so with {"role":"control"}.
+// Everyone else is a viewer: their sticks stay disabled and show the controller's forwarded axes.
+let isController = false;
 let lastSent = '';
 let lastSendTime = 0;
 
@@ -58,10 +61,31 @@ function renderMpu(m) {
   }
 }
 
+function setRole(control) {
+  isController = control;
+  document.getElementById('rolePill').classList.toggle('ok', control);
+  document.getElementById('roleDot').classList.toggle('on', control);
+  document.getElementById('roleState').textContent = control ? 'controller' : 'view only';
+  document.querySelectorAll('.stick').forEach((el) => {
+    el.classList.toggle('disabled', !control);
+    el.stick.reset();
+  });
+}
+
+// Viewers: the controller's axes, forwarded by the board, move the (disabled) knobs
+function showRemoteAxes(axes) {
+  document.querySelectorAll('.stick').forEach((el) => {
+    const i = STICK_AXES[el.dataset.stick];
+    el.stick.show(Number(axes[i]) || 0, Number(axes[i + 1]) || 0);
+  });
+}
+
 function onWsMessage(ev) {
   let msg;
   try { msg = JSON.parse(ev.data); } catch (e) { return; }
   if (msg.mpu) renderMpu(msg.mpu);
+  if (msg.role) setRole(msg.role === 'control');
+  if (msg.axes && !isController) showRemoteAxes(msg.axes);
 }
 
 function connectWs() {
@@ -70,6 +94,7 @@ function connectWs() {
   ws.onclose = () => {
     setWsState(false, 'disconnected, retrying...');
     setMpuOffline('MPU6050 offline: no connection to the board');
+    setRole(false);
     setTimeout(connectWs, 1000);
   };
   ws.onmessage = onWsMessage;
@@ -140,7 +165,7 @@ function tick(now) {
   const buttons = pad ? pad.buttons.map(b => round(b.value)) : [];
   render(pad, axes, buttons, dpads);
 
-  if (pad && ws && ws.readyState === WebSocket.OPEN && now - lastSendTime >= SEND_INTERVAL_MS) {
+  if (pad && isController && ws && ws.readyState === WebSocket.OPEN && now - lastSendTime >= SEND_INTERVAL_MS) {
     const msg = JSON.stringify(dpads.length ? { axes, buttons, dpad: dpads[0] } : { axes, buttons });
     if (msg !== lastSent) {   // only send when something changed
       ws.send(msg);
@@ -243,7 +268,7 @@ function sendScreenAxes(force) {
   }
   clearTimeout(screenPending);
   screenPending = null;
-  if (ws && ws.readyState === WebSocket.OPEN) {
+  if (isController && ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ axes: screenAxes }));
     screenSent = screenAxes.join();
     screenLastSend = performance.now();
@@ -258,13 +283,36 @@ function setupStick(el) {
   const outY = document.getElementById(name + 'StickY');
   let pointerId = null;
 
+  function showValue(x, y) {
+    outX.textContent = (x > 0 ? '+' : '') + x.toFixed(2);
+    outY.textContent = (y > 0 ? '+' : '') + y.toFixed(2);
+  }
+
   function setValue(x, y, force) {
     screenAxes[axis] = x;
     screenAxes[axis + 1] = y;
-    outX.textContent = (x > 0 ? '+' : '') + x.toFixed(2);
-    outY.textContent = (y > 0 ? '+' : '') + y.toFixed(2);
+    showValue(x, y);
     sendScreenAxes(force);
   }
+
+  // Used from outside: show(x, y) places the knob for a forwarded value (viewers),
+  // reset() drops any drag in progress and centres the knob without sending anything
+  el.stick = {
+    show(x, y) {
+      x = Math.max(-1, Math.min(1, x));
+      y = Math.max(-1, Math.min(1, y));
+      const travel = el.getBoundingClientRect().width * STICK_TRAVEL;
+      knob.style.transform = (x || y) ? `translate(${x * travel}px, ${y * travel}px)` : '';
+      showValue(Math.round(x * 100) / 100 || 0, Math.round(y * 100) / 100 || 0);
+    },
+    reset() {
+      pointerId = null;
+      el.classList.remove('active');
+      screenAxes[axis] = screenAxes[axis + 1] = 0;
+      knob.style.transform = '';
+      showValue(0, 0);
+    },
+  };
 
   function move(e) {
     const r = el.getBoundingClientRect();
@@ -287,7 +335,7 @@ function setupStick(el) {
   }
 
   el.addEventListener('pointerdown', (e) => {
-    if (pointerId !== null) return;   // one finger per stick; the other stick takes the other finger
+    if (!isController || pointerId !== null) return;   // viewers can't drag; one finger per stick
     pointerId = e.pointerId;
     try { el.setPointerCapture(pointerId); } catch (err) { /* keep tracking without capture */ }
     el.classList.add('active');

@@ -78,6 +78,7 @@ header svg { flex: none; }
         background: radial-gradient(circle at 40% 35%, #b4b4ba, #9a9aa1 70%); border: 2px solid #18181b;
         box-shadow: 0 4px 10px rgba(0, 0, 0, .45); transition: transform .15s ease-out; pointer-events: none; }
 .stick.active { cursor: grabbing; }
+.stick.disabled { cursor: not-allowed; opacity: .5; }   /* not the controller: knobs only show forwarded values */
 .stick.active .knob { transition: none; border-color: var(--blue); }
 .stick-val { display: flex; justify-content: center; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .stick-val b { display: inline-block; min-width: 5ch; text-align: right; color: var(--mono); font-weight: 400; }

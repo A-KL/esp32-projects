@@ -1,9 +1,13 @@
 #include <Arduino.h>
 
+#include "heap_hack.h"
 #include "storage.h"
+#include "motion.h"
+
 #include "wifi_setup.h"
 #include "web.h"
-#include "web_stream.h"
+#include "web_socket.h"
+#include "web_video.h"
 #include "web_mpu.h"
 
 void setup()
@@ -16,17 +20,21 @@ void setup()
     delay(1000);
   }
 
+  setupServo();
   setupStorage();
   setupWiFi();
   setupDns();
   setupVideo();
   setupWebStreaming();
   setupWebServer();
+  setupWebSocket();
 }
 
 void loop()
 {
   loopMpu();
   loopWebServer();
+  loopWebSocket();
   // loopWebMpu();
+  delay(1);
 }

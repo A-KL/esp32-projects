@@ -3,8 +3,8 @@ const SEND_INTERVAL_MS = 50;   // max 20 updates per second
 const DEADZONE = 0.05;
 
 let ws = null;
-// Only the board's WebSocket client #0 controls: the board says so with {"role":"control"}.
-// Everyone else is a viewer: their sticks stay disabled and show the controller's forwarded axes.
+// Only the board's WebSocket client #0 controls: the board says so with {"role":"admin"}.
+// Everyone else gets {"role":"guest"}: their sticks stay disabled and show the admin's forwarded axes.
 let isController = false;
 let lastSent = '';
 let lastSendTime = 0;
@@ -65,14 +65,14 @@ function setRole(control) {
   isController = control;
   document.getElementById('rolePill').classList.toggle('ok', control);
   document.getElementById('roleDot').classList.toggle('on', control);
-  document.getElementById('roleState').textContent = control ? 'controller' : 'view only';
+  document.getElementById('roleState').textContent = control ? 'admin' : 'guest';
   document.querySelectorAll('.stick').forEach((el) => {
     el.classList.toggle('disabled', !control);
     el.stick.reset();
   });
 }
 
-// Viewers: the controller's axes, forwarded by the board, move the (disabled) knobs
+// Guests: the admin's axes, forwarded by the board, move the (disabled) knobs
 function showRemoteAxes(axes) {
   document.querySelectorAll('.stick').forEach((el) => {
     const i = STICK_AXES[el.dataset.stick];
@@ -84,7 +84,7 @@ function onWsMessage(ev) {
   let msg;
   try { msg = JSON.parse(ev.data); } catch (e) { return; }
   if (msg.mpu) renderMpu(msg.mpu);
-  if (msg.role) setRole(msg.role === 'control');
+  if (msg.role) setRole(msg.role === 'admin');
   if (msg.axes && !isController) showRemoteAxes(msg.axes);
 }
 
@@ -295,7 +295,7 @@ function setupStick(el) {
     sendScreenAxes(force);
   }
 
-  // Used from outside: show(x, y) places the knob for a forwarded value (viewers),
+  // Used from outside: show(x, y) places the knob for a forwarded value (guests),
   // reset() drops any drag in progress and centres the knob without sending anything
   el.stick = {
     show(x, y) {
@@ -335,7 +335,7 @@ function setupStick(el) {
   }
 
   el.addEventListener('pointerdown', (e) => {
-    if (!isController || pointerId !== null) return;   // viewers can't drag; one finger per stick
+    if (!isController || pointerId !== null) return;   // guests can't drag; one finger per stick
     pointerId = e.pointerId;
     try { el.setPointerCapture(pointerId); } catch (err) { /* keep tracking without capture */ }
     el.classList.add('active');

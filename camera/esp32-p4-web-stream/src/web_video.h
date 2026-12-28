@@ -10,6 +10,8 @@
 
 #include "esp_heap_caps.h"
 
+#if defined(VIDEO_ENABLED) and (VIDEO_ENABLED==1)
+
 #include "camera.h"
 #include "mjpeg_enc.h"
 #include "h264_enc.h"
@@ -156,6 +158,8 @@ static void h264StreamTask(void *arg)
   vTaskDelete(NULL);
 }
 
+
+
 // 
 // Hands the current connection over to a dedicated task so the web server loop is not blocked
 //
@@ -166,6 +170,8 @@ static void startStreamClient(const char *name, std::atomic<int> &clients, TaskF
     server.send(503, "text/plain", "Camera not available");
     return;
   }
+
+  #if defined(VIDEO_ENABLED) and (VIDEO_ENABLED==1)
 
   if (clients.load() >= CAMERA_MAX_CLIENTS)
   {
@@ -185,18 +191,17 @@ static void startStreamClient(const char *name, std::atomic<int> &clients, TaskF
     delete client;
     server.send(500, "text/plain", "Failed to start stream");
   }
+  #endif
 }
 
 static void handleMjpeg()
 {
-  startStreamClient("MJPEG", mjpegClients, mjpegStreamTask, 
-    camera.fd >= 0);
+  startStreamClient("MJPEG", mjpegClients, mjpegStreamTask, camera.fd >= 0);
 }
 
 static void handleH264()
 {
-  startStreamClient("H.264", h264Clients, h264StreamTask, 
-    camera.fd >= 0 && h264_context.encoder);
+  startStreamClient("H.264", h264Clients, h264StreamTask, camera.fd >= 0 && h264_context.encoder);
 }
 
 static void setupWebStreaming()
@@ -204,6 +209,7 @@ static void setupWebStreaming()
   server.on("/mjpeg", HTTP_GET, handleMjpeg);
   server.on("/h264", HTTP_GET, handleH264);
 }
+
 
 static void setupVideo()
 {
@@ -242,3 +248,22 @@ static void setupVideo()
 
   log_i("Camera streaming: MJPEG at /mjpeg%s", h264_context.encoder ? ", H.264 at /h264" : "");
 }
+
+#else
+
+static void handleCameraDisabled()
+{
+    server.send(503, "text/plain", "Camera disabled");
+}
+
+static void setupWebStreaming()
+{
+  server.on("/mjpeg", HTTP_GET, handleCameraDisabled);
+  server.on("/h264", HTTP_GET, handleCameraDisabled);
+}
+
+static void setupVideo()
+{
+}
+
+#endif

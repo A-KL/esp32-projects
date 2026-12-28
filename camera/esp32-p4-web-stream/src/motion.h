@@ -17,11 +17,9 @@ static servo_driver_t right_servo(right_ch, true);
 static void setupServo()
 {
   led.init();
-  led.attach();
   led.write(5);
 
   camera_servo.init();
-  camera_servo.attach();
 
   // delay(1000);
   // camera_servo.write_angle(0, 180);

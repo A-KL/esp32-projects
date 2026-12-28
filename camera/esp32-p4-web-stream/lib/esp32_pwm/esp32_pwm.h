@@ -33,16 +33,13 @@ class pwm_channel_t {
     {
         _frequency = frequency;
         _resolution = resolution;
-        _init = true;
-        return _init;
+        _max_duty = (1<<_resolution) - 1;
+
+        return attach(true);
     }
 
     bool attach(bool attach = true)
     {
-        if (!_init) {
-            return false;
-        }
-
         if (attach && !_attached) {
             if (!ledcAttachChannel(_pin, _frequency, _resolution, _channel)) {
                 return false;
@@ -64,7 +61,7 @@ class pwm_channel_t {
 
     bool write(uint32_t duty) const
     {
-      if (!_attached || !_init) {
+      if (!_attached) {
         return false;
       }
       return ledcWrite(_pin, duty);
@@ -73,17 +70,21 @@ class pwm_channel_t {
     // virtual ~pwm_channel_t() {
     //   release();
     // }
+  protected:
+    inline long max_duty() const {
+      return _max_duty;
+    }
 
   private:
     pwm_channel_t(const uint8_t channel, const uint8_t pin)
     : _channel(channel), _pin(pin)
     { }
 
-    bool _init = false;
     bool _attached = false;
 
     uint32_t _frequency;
     uint8_t _resolution;
+    uint32_t _max_duty;
 
     const uint8_t _channel = 0;
     const uint8_t _pin = 0;

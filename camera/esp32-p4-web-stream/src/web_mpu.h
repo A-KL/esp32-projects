@@ -8,7 +8,7 @@
 
 #define MPU_RETRY_MS          5000
 #define MPU_SAMPLE_HZ         100     // gyro is integrated at 100 Hz
-#define MPU_LOG_MS            200
+#define MPU_LOG_MS            100
 
 static Adafruit_MPU6050 mpu;
 static mpu_result_t mpu_data;
@@ -75,13 +75,8 @@ static void loopMpu()
   
   if (send_delay.ready())
   {
-    log_i("yaw %7.2f  pitch %7.2f  roll %7.2f", mpu_data.yaw, mpu_data.pitch, mpu_data.roll);
+    //log_i("yaw %7.2f  pitch %7.2f  roll %7.2f", mpu_data.yaw, mpu_data.pitch, mpu_data.roll);
     sendMpuData(true, mpu_data.yaw, mpu_data.pitch, mpu_data.roll);
     send_delay.reset();
   }
-}
-
-static void loopWebMpu()
-{
-
 }

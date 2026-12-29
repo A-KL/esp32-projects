@@ -14,7 +14,7 @@
   --font-display: 'Orbitron', var(--font);
 }
 * { box-sizing: border-box; }
-body { margin: 0 auto; padding: 12px; max-width: 640px; background: var(--bg); color: var(--text);
+body { margin: 0 auto; padding: 12px; max-width: 1120px; background: var(--bg); color: var(--text);
        font: 14px/1.5 var(--font); overflow-x: hidden; }
 h1 { font: 700 18px var(--font-display); margin: 0; letter-spacing: 1.5px; }
 
@@ -52,8 +52,39 @@ header svg { flex: none; }
 .bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--edge); }
 .bar > div { position: absolute; top: 0; bottom: 0; left: 50%; background: var(--blue); }
 
+/* Grid: left stick | camera | right stick on top, orientation | connection | servos below,
+   so the sticks and the bottom panels line up. On narrow screens: camera, connection,
+   then the two sticks side by side, then orientation and servos. */
+.stage { display: grid; gap: 10px; margin-bottom: 10px;
+         grid-template-columns: 240px minmax(0, 1fr) 240px;
+         grid-template-areas: "lstick cam rstick" "ori conn servo"; }
+.stage .card { margin-bottom: 0; min-width: 0; }
+.a-lstick { grid-area: lstick; } .a-cam { grid-area: cam; } .a-rstick { grid-area: rstick; }
+.a-ori { grid-area: ori; } .a-conn { grid-area: conn; } .a-servo { grid-area: servo; }
+@media (max-width: 760px) {
+  .stage { grid-template-columns: 1fr 1fr; grid-template-areas: "cam cam" "conn conn" "lstick rstick" "ori servo"; }
+}
+
+/* On-screen joystick: segmented base with arrows, recessed well and a draggable knob */
+.stick-card { display: flex; flex-direction: column; }
+.stick { position: relative; width: 100%; max-width: 176px; aspect-ratio: 1; margin: auto; touch-action: none; user-select: none; cursor: grab; }
+.stick-base { display: block; width: 100%; height: 100%; }
+.stick-base .seg { fill: #3f3f46; }
+.stick-base .gap { stroke: var(--card); stroke-width: 3; }
+.stick-base .well { fill: #2c2c32; }
+.stick-base .well-in { fill: #232328; }
+.stick-base .arrow { fill: #e5e7eb; }
+.knob { position: absolute; left: 28%; top: 28%; width: 44%; height: 44%; border-radius: 50%;
+        background: radial-gradient(circle at 40% 35%, #b4b4ba, #9a9aa1 70%); border: 2px solid #18181b;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, .45); transition: transform .15s ease-out; pointer-events: none; }
+.stick.active { cursor: grabbing; }
+.stick.disabled { cursor: not-allowed; opacity: .5; }   /* guest: knobs only show forwarded values */
+.stick.active .knob { transition: none; border-color: var(--blue); }
+.stick-val { display: flex; justify-content: center; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.stick-val b { display: inline-block; min-width: 5ch; text-align: right; color: var(--mono); font-weight: 400; }
+
 /* MPU6050 orientation: angle rows when online, a message otherwise */
-.mpu .axis { grid-template-columns: 64px 64px 1fr; }
+.mpu .axis { grid-template-columns: 44px 60px 1fr; gap: 8px; }
 .mpu .axis:nth-last-child(2) { border-bottom: 0; }   /* last angle row, the message follows it */
 .mpu.offline .axis { display: none; }
 .mpu:not(.offline) .msg { display: none; }

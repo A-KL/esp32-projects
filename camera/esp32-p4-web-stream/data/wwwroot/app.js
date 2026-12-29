@@ -3,6 +3,9 @@ const SEND_INTERVAL_MS = 50;   // max 20 updates per second
 const DEADZONE = 0.05;
 
 let ws = null;
+// Only the board's WebSocket client #0 controls: the board says so with {"role":"admin"}.
+// Everyone else gets {"role":"guest"}: their sticks stay disabled and show the admin's forwarded axes.
+let isController = false;
 let lastSent = '';
 let lastSendTime = 0;
 
@@ -58,10 +61,31 @@ function renderMpu(m) {
   }
 }
 
+function setRole(control) {
+  isController = control;
+  document.getElementById('rolePill').classList.toggle('ok', control);
+  document.getElementById('roleDot').classList.toggle('on', control);
+  document.getElementById('roleState').textContent = control ? 'admin' : 'guest';
+  document.querySelectorAll('.stick').forEach((el) => {
+    el.classList.toggle('disabled', !control);
+    el.stick.reset();
+  });
+}
+
+// Guests: the admin's axes, forwarded by the board, move the (disabled) knobs
+function showRemoteAxes(axes) {
+  document.querySelectorAll('.stick').forEach((el) => {
+    const i = STICK_AXES[el.dataset.stick];
+    el.stick.show(Number(axes[i]) || 0, Number(axes[i + 1]) || 0);
+  });
+}
+
 function onWsMessage(ev) {
   let msg;
   try { msg = JSON.parse(ev.data); } catch (e) { return; }
   if (msg.mpu) renderMpu(msg.mpu);
+  if (msg.role) setRole(msg.role === 'admin');
+  if (msg.axes && !isController) showRemoteAxes(msg.axes);
 }
 
 function connectWs() {
@@ -70,6 +94,7 @@ function connectWs() {
   ws.onclose = () => {
     setWsState(false, 'disconnected, retrying...');
     setMpuOffline('MPU6050 offline: no connection to the board');
+    setRole(false);
     setTimeout(connectWs, 1000);
   };
   ws.onmessage = onWsMessage;
@@ -140,7 +165,7 @@ function tick(now) {
   const buttons = pad ? pad.buttons.map(b => round(b.value)) : [];
   render(pad, axes, buttons, dpads);
 
-  if (pad && ws && ws.readyState === WebSocket.OPEN && now - lastSendTime >= SEND_INTERVAL_MS) {
+  if (pad && isController && ws && ws.readyState === WebSocket.OPEN && now - lastSendTime >= SEND_INTERVAL_MS) {
     const msg = JSON.stringify(dpads.length ? { axes, buttons, dpad: dpads[0] } : { axes, buttons });
     if (msg !== lastSent) {   // only send when something changed
       ws.send(msg);
@@ -220,6 +245,108 @@ async function connectVideo() {
     setTimeout(connectVideo, 2000);
   }
 }
+
+// On-screen sticks, sent in the gamepad message format: {"axes":[lx,ly,rx,ry]}
+// Axes 0/1 are the left stick and 2/3 the right one, as in the standard gamepad mapping.
+// Values are -1..1 (two decimals): right is positive and up is negative, like a gamepad. Sent at most every SEND_INTERVAL_MS,
+// and immediately (as zeros for that stick) when a stick is released.
+const STICK_TRAVEL = 0.30;   // knob travel as a share of the base width
+const STICK_AXES = { left: 0, right: 2 };   // index of the stick's x axis in "axes"
+
+const screenAxes = [0, 0, 0, 0];
+let screenSent = screenAxes.join();
+let screenLastSend = 0;
+let screenPending = null;
+
+function sendScreenAxes(force) {
+  if (screenAxes.join() === screenSent) return;
+  const wait = SEND_INTERVAL_MS - (performance.now() - screenLastSend);
+  if (!force && wait > 0) {
+    // Too soon: send the latest values once the interval is over, so the final position isn't lost
+    if (!screenPending) screenPending = setTimeout(() => { screenPending = null; sendScreenAxes(true); }, wait);
+    return;
+  }
+  clearTimeout(screenPending);
+  screenPending = null;
+  if (isController && ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ axes: screenAxes }));
+    screenSent = screenAxes.join();
+    screenLastSend = performance.now();
+  }
+}
+
+function setupStick(el) {
+  const name = el.dataset.stick;
+  const axis = STICK_AXES[name];
+  const knob = el.querySelector('.knob');
+  const outX = document.getElementById(name + 'StickX');
+  const outY = document.getElementById(name + 'StickY');
+  let pointerId = null;
+
+  function showValue(x, y) {
+    outX.textContent = (x > 0 ? '+' : '') + x.toFixed(2);
+    outY.textContent = (y > 0 ? '+' : '') + y.toFixed(2);
+  }
+
+  function setValue(x, y, force) {
+    screenAxes[axis] = x;
+    screenAxes[axis + 1] = y;
+    showValue(x, y);
+    sendScreenAxes(force);
+  }
+
+  // Used from outside: show(x, y) places the knob for a forwarded value (guests),
+  // reset() drops any drag in progress and centres the knob without sending anything
+  el.stick = {
+    show(x, y) {
+      x = Math.max(-1, Math.min(1, x));
+      y = Math.max(-1, Math.min(1, y));
+      const travel = el.getBoundingClientRect().width * STICK_TRAVEL;
+      knob.style.transform = (x || y) ? `translate(${x * travel}px, ${y * travel}px)` : '';
+      showValue(Math.round(x * 100) / 100 || 0, Math.round(y * 100) / 100 || 0);
+    },
+    reset() {
+      pointerId = null;
+      el.classList.remove('active');
+      screenAxes[axis] = screenAxes[axis + 1] = 0;
+      knob.style.transform = '';
+      showValue(0, 0);
+    },
+  };
+
+  function move(e) {
+    const r = el.getBoundingClientRect();
+    const travel = r.width * STICK_TRAVEL;
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const dist = Math.hypot(dx, dy);
+    if (dist > travel) { dx *= travel / dist; dy *= travel / dist; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const round = (v) => Math.round(v * 100) / 100 || 0;   // || 0 turns -0 into 0
+    setValue(round(dx / travel), round(dy / travel), false);
+  }
+
+  function release(e) {
+    if (e.pointerId !== pointerId) return;
+    pointerId = null;
+    el.classList.remove('active');
+    knob.style.transform = '';
+    setValue(0, 0, true);
+  }
+
+  el.addEventListener('pointerdown', (e) => {
+    if (!isController || pointerId !== null) return;   // guests can't drag; one finger per stick
+    pointerId = e.pointerId;
+    try { el.setPointerCapture(pointerId); } catch (err) { /* keep tracking without capture */ }
+    el.classList.add('active');
+    move(e);
+  });
+  el.addEventListener('pointermove', (e) => { if (e.pointerId === pointerId) move(e); });
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+}
+
+document.querySelectorAll('.stick').forEach(setupStick);
 
 connectWs();
 connectVideo();

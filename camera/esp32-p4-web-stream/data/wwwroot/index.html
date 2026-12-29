@@ -20,37 +20,85 @@
     <span id="stat">CONNECTING</span>
   </header>
 
-  <!-- H.264 from /h264, decoded by Broadway (WebAssembly, in a worker) and drawn on a canvas -->
-  <div class="card">
-    <div class="hd">Camera &middot; H.264</div>
-    <div class="video" id="video">
-      <div id="videoState" class="overlay">connecting to camera...</div>
+  <!-- Grid: left stick | camera | right stick, with orientation | connection | servos below -->
+  <div class="stage">
+    <div class="card stick-card a-lstick">
+      <div class="hd">Left stick</div>
+      <div class="stick disabled" data-stick="left">
+        <svg class="stick-base" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="99" class="seg"/>
+          <path d="M30 30 L170 170 M170 30 L30 170" class="gap"/>
+          <circle cx="100" cy="100" r="54" class="well"/>
+          <circle cx="100" cy="100" r="42" class="well-in"/>
+          <polygon points="100,14 110,26 90,26" class="arrow"/>
+          <polygon points="100,186 110,174 90,174" class="arrow"/>
+          <polygon points="14,100 26,90 26,110" class="arrow"/>
+          <polygon points="186,100 174,90 174,110" class="arrow"/>
+        </svg>
+        <div class="knob"></div>
+      </div>
+      <div class="stick-val"><span>X <b id="leftStickX">0.00</b></span><span>Y <b id="leftStickY">0.00</b></span></div>
     </div>
-  </div>
 
-  <div class="card">
-    <div class="hd">Connection</div>
-    <div class="row">
-      <span class="n">WebSocket</span>
-      <span class="pill" id="wsPill"><span id="wsDot" class="dot"></span><span id="wsState">disconnected</span></span>
+    <div class="card a-ori">
+      <div class="hd">Orientation &middot; MPU6050</div>
+      <div id="mpu" class="mpu offline">
+        <div class="axis"><span class="n">Yaw</span><span class="id" id="mpuYaw"></span><div class="bar"><div id="mpuYawBar"></div></div></div>
+        <div class="axis"><span class="n">Pitch</span><span class="id" id="mpuPitch"></span><div class="bar"><div id="mpuPitchBar"></div></div></div>
+        <div class="axis"><span class="n">Roll</span><span class="id" id="mpuRoll"></span><div class="bar"><div id="mpuRollBar"></div></div></div>
+        <div class="msg" id="mpuMsg">waiting for the board...</div>
+      </div>
     </div>
-    <div class="row">
-      <span class="n">MPU</span>
-      <span class="pill" id="mpuPill"><span id="mpuDot" class="dot"></span><span id="mpuState">disconnected</span></span>
-    </div>
-    <div class="row">
-      <span class="n">Gamepad</span>
-      <span class="pill" id="padPill"><span id="padDot" class="dot"></span><span id="padState">disconnected</span></span>
-    </div>
-  </div>
 
-  <div class="card">
-    <div class="hd">Orientation &middot; MPU6050</div>
-    <div id="mpu" class="mpu offline">
-      <div class="axis"><span class="n">Yaw</span><span class="id" id="mpuYaw"></span><div class="bar"><div id="mpuYawBar"></div></div></div>
-      <div class="axis"><span class="n">Pitch</span><span class="id" id="mpuPitch"></span><div class="bar"><div id="mpuPitchBar"></div></div></div>
-      <div class="axis"><span class="n">Roll</span><span class="id" id="mpuRoll"></span><div class="bar"><div id="mpuRollBar"></div></div></div>
-      <div class="msg" id="mpuMsg">waiting for the board...</div>
+    <!-- H.264 from /h264, decoded by Broadway (WebAssembly, in a worker) and drawn on a canvas -->
+    <div class="card cam-card a-cam">
+      <div class="hd">Camera &middot; H.264</div>
+      <div class="video" id="video">
+        <div id="videoState" class="overlay">connecting to camera...</div>
+      </div>
+    </div>
+
+    <div class="card a-conn">
+      <div class="hd">Connection</div>
+      <div class="row">
+        <span class="n">WebSocket</span>
+        <span class="pill" id="wsPill"><span id="wsDot" class="dot"></span><span id="wsState">disconnected</span></span>
+      </div>
+      <div class="row">
+        <span class="n">Role</span>
+        <span class="pill" id="rolePill"><span id="roleDot" class="dot"></span><span id="roleState">guest</span></span>
+      </div>
+      <div class="row">
+        <span class="n">MPU</span>
+        <span class="pill" id="mpuPill"><span id="mpuDot" class="dot"></span><span id="mpuState">disconnected</span></span>
+      </div>
+      <div class="row">
+        <span class="n">Gamepad</span>
+        <span class="pill" id="padPill"><span id="padDot" class="dot"></span><span id="padState">disconnected</span></span>
+      </div>
+    </div>
+
+    <div class="card stick-card a-rstick">
+      <div class="hd">Right stick</div>
+      <div class="stick disabled" data-stick="right">
+        <svg class="stick-base" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="99" class="seg"/>
+          <path d="M30 30 L170 170 M170 30 L30 170" class="gap"/>
+          <circle cx="100" cy="100" r="54" class="well"/>
+          <circle cx="100" cy="100" r="42" class="well-in"/>
+          <polygon points="100,14 110,26 90,26" class="arrow"/>
+          <polygon points="100,186 110,174 90,174" class="arrow"/>
+          <polygon points="14,100 26,90 26,110" class="arrow"/>
+          <polygon points="186,100 174,90 174,110" class="arrow"/>
+        </svg>
+        <div class="knob"></div>
+      </div>
+      <div class="stick-val"><span>X <b id="rightStickX">0.00</b></span><span>Y <b id="rightStickY">0.00</b></span></div>
+    </div>
+
+    <div class="card a-servo">
+      <div class="hd">Servos</div>
+      <div class="msg" id="servos">no servos yet</div>
     </div>
   </div>
 

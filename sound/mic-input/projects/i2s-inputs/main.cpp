@@ -1,52 +1,42 @@
-#include "AudioTools.h"
+#if defined ( LGFX_BACKEND )
+#define PROGMEM 
+#include <lgfx/v1/platforms/sdl/Panel_sdl.hpp>
+#endif
 
-#include "gui.h"
-#include <VuOutput.h>
+#if defined ( SDL_h_ )
 
-AudioInfo info(I2S_SAMPLE_RATE, I2S_CHANNELS, I2S_BPS);
+void setup(void);
+void loop(void);
+// void cleanup(void);
 
-I2SStream i2s;
-VuMeter<int16_t> vu(AUDIO_VU_RATIO);
-MultiOutput decoded_out;
-StreamCopy copier(decoded_out, i2s);
+__attribute__((weak))
+int user_func(bool* running)
+{
+  setup();
+  
+  do {
+    loop();
+  } 
+  while (*running);
 
-void setup() {
-    Serial.begin(115200);
-    AudioLogger::instance().begin(Serial, AudioLogger::Warning);
+  // cleanup();
 
-    gui_init();
-    gui_set_input((int)1);
-
-    auto cfg = i2s.defaultConfig(RX_MODE);
-    cfg.copyFrom(info);
-    cfg.is_master = I2S_MASTER;
-    cfg.pin_ws = I2S_WS;
-    cfg.pin_bck = I2S_BCK;
-    cfg.pin_data = I2S_SD;
-
-    // Network
-    // auto vban_cfg = vban.defaultConfig(TX_MODE);
-    // vban_cfg.copyFrom(info);
-    // vban_cfg.ssid = LOCAL_SSID;
-    // vban_cfg.password = LOCAL_PASSWORD;
-    // vban_cfg.stream_name = "av-receiver-stream";
-    // vban_cfg.target_ip = IPAddress{0,0,0,0}; 
-    // vban_cfg.throttle_active = true;
-
-    // Decoders
-    decoded_out.add(vu);
-   // decoded_out.add(vban);
-     //decoded_out.add(csv);
-
-    i2s.begin(cfg);
-    vu.begin(info);
+  return 0;
 }
 
-void loop(){
-  copier.copy();
+int main(int, char**)
+{
+  // lgfx::Panel_sdl::addKeyCodeMapping(SDL_KeyCode::SDLK_x, MENU_BUTTON);
+  // lgfx::Panel_sdl::addKeyCodeMapping(SDL_KeyCode::SDLK_LEFT, MENU_PIN_A);
+  // lgfx::Panel_sdl::addKeyCodeMapping(SDL_KeyCode::SDLK_RIGHT, MENU_PIN_B);
 
-  left_pb.value = vu.value_left();
-  right_pb.value = vu.value_right();
+  // lgfx::Panel_sdl::addKeyCodeMapping(SDL_KeyCode::SDLK_m, VOLUME_BUTTON);
+  // lgfx::Panel_sdl::addKeyCodeMapping(SDL_KeyCode::SDLK_UP, VOLUME_PIN_A);
+  // lgfx::Panel_sdl::addKeyCodeMapping(SDL_KeyCode::SDLK_DOWN, VOLUME_PIN_B);
 
-  gui_update();
+  // lgfx::Panel_sdl::addKeyCodeMapping(SDL_KeyCode::SDLK_s, 14);
+
+  return lgfx::Panel_sdl::main(user_func);
 }
+
+#endif

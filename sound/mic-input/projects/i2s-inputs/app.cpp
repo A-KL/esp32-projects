@@ -1,10 +1,6 @@
-#include <Lcd.h>
-#include <Color.h>
 #include "AudioTools.h"
 #include <VuOutput.h>
-
-#include "TrueType/NotoSans_Bold.h"
-#include "gui.h"
+#include "form.h"
 
 AudioInfo info(I2S_SAMPLE_RATE, I2S_CHANNELS, I2S_BPS);
 

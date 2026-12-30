@@ -8,18 +8,22 @@
 
 AudioInfo info(I2S_SAMPLE_RATE, I2S_CHANNELS, I2S_BPS);
 
-#ifdef ARDUINO_ARCH_ESP32
-  I2SStream i2s;
-#else
-  #include "AudioTools/Disk/FileSystem.h"
-  File i2s("./sound/M1F1-int16WE-AFsp.wav");
-#endif
-
 VuMeter vu(AUDIO_VU_RATIO);
 MultiOutput decoded_out;
+
+#ifdef ARDUINO_ARCH_ESP32
+  I2SStream i2s;
+  StreamCopy copier(decoded_out, i2s);
+#else
+  #include "AudioTools/Disk/FileSystem.h"
+  File i2s("./sound/hal1600.wav");
   WAVDecoder wav;
-  EncodedAudioStream decoder(&decoded_out, &wav); // Decoder stream
-StreamCopy copier(decoded_out, i2s);
+  // A file is read as fast as it is asked for: Throttle holds the data to real
+  // time, otherwise the whole file is used up in a few milliseconds
+  Throttle throttle(decoded_out);
+  EncodedAudioStream decoder(&throttle, &wav);    // file -> WAV -> throttle -> meter
+  StreamCopy copier(decoder, i2s);
+#endif
 
 void log_init()
 {
@@ -55,10 +59,16 @@ void setup() {
 
   #ifdef ARDUINO_ARCH_ESP32
     i2s.begin(cfg);
+    vu.begin(info);
   #else
     i2s.begin();
-  #endif
     vu.begin(info);
+    throttle.begin(info);
+    // the WAV header format replaces the I2S settings once it is parsed
+    decoder.addNotifyAudioChange(throttle);
+    decoder.addNotifyAudioChange(vu);
+    decoder.begin();
+  #endif
 }
 
 void loop(){

@@ -48,6 +48,9 @@ public:
         this->is_active = true;
         info.logInfo();
         cfg = info;
+        // the envelope time constants depend on the sample rate
+        envelope_init(_right_envelope_context, cfg.sample_rate);
+        envelope_init(_left_envelope_context, cfg.sample_rate);
     };
 
     virtual size_t write(const uint8_t *data, size_t len) override 

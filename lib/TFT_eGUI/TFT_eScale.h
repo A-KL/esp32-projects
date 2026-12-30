@@ -90,7 +90,7 @@ class TFT_eScale : public TFT_eWidget
 
                 for (auto i = 0; i < marks_count; i++)
                 {
-                    auto label = String(_values[marks_count - i - 1]);
+                    auto label = std::to_string(_values[marks_count - i - 1]).c_str();
 
                     if (!horizontal_labels)
                     {
@@ -109,7 +109,7 @@ class TFT_eScale : public TFT_eWidget
                     }
                     else
                     {
-                        _canvas.drawCentreString(label.c_str(), start_padding + long_marks_interval * i - mark_w/2, text_center - text_h / 2, 1);
+                        _canvas.drawCentreString(label, start_padding + long_marks_interval * i - mark_w/2, text_center - text_h / 2, 1);
                     }
                 }
             }
@@ -162,8 +162,7 @@ class TFT_eScale : public TFT_eWidget
         {
             auto result = -1;
             for(const int &i : _values) {
-                auto text = String(_values[i]);
-                auto text_width = _canvas.textWidth(text) + 1;
+                auto text_width = _canvas.textWidth(std::to_string(_values[i]).c_str()) + 1;
                 if (result < text_width) {
                     result = text_width;
                 }
@@ -202,10 +201,10 @@ class TFT_eScale : public TFT_eWidget
             return (height - start_padding - (marks_count - 1) * interval_width) / (marks_count - 1);
         }
 
-        void get_text_values(std::vector<String>& results) {
+        void get_text_values(std::vector<const char*>& results) {
             for(const int &i : _values) {
-                auto text = String(_values[i]);
-                results.push_back(text);
+                auto text = std::to_string(_values[i]);
+                results.push_back(text.c_str());
             }
         }
 

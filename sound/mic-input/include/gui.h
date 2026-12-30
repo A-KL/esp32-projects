@@ -4,12 +4,13 @@
 #include <TFT_eGUI.h>
 
 #if (TFT_HEIGHT > 320)
-    #include "Orbitron_Bold_12.h"
+    #include "GFXfont/Orbitron_Bold_12.h"
 #else
-    #include "NotoSansBold15.h"
+    #include "VLW/NotoSansBold15.h"
 #endif
 
-#include "NotoSansMonoSCB20.h"
+#include "VLW/NotoSansBold15.h"
+#include "VLW/NotoSansMonoSCB20.h"
 
 const static TFT_eGradientBrush GreenGradientBrush(TFT_GREENYELLOW, TFT_GREEN, true);
 const static TFT_eGradientBrush RedGradientBrush(TFT_RED, TFT_DARK_RED_12, true);
@@ -184,6 +185,8 @@ void gui_init()
     tft.setRotation(TFT_ROTATE);
     tft.setSwapBytes(true);
     tft.fillScreen(TFT_BLACK);
+
+    InitFont();
 
     gui_meter_init();
     gui_labels_init();

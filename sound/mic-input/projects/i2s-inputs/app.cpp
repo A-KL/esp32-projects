@@ -1,18 +1,20 @@
 #include <Lcd.h>
 #include <Color.h>
-#include <LcdCanvas.h>
-
 #include "AudioTools.h"
 #include <VuOutput.h>
 
 #include "TrueType/NotoSans_Bold.h"
-
-// static MainForm form({ 0, 0, TFT_WIDTH, TFT_HEIGHT });
-static LcdCanvas<Color> canvas(tft);
+#include "gui.h"
 
 AudioInfo info(I2S_SAMPLE_RATE, I2S_CHANNELS, I2S_BPS);
 
-I2SStream i2s;
+#ifdef ARDUINO_ARCH_ESP32
+  I2SStream i2s;
+#else
+  #include "AudioTools/Disk/FileSystem.h"
+  File i2s("./sound/M1F1-int16WE-AFsp.wav");
+#endif
+
 VuMeter vu(AUDIO_VU_RATIO);
 MultiOutput decoded_out;
 StreamCopy copier(decoded_out, i2s);
@@ -35,37 +37,35 @@ void log_init()
 void setup() {
     log_init();
 
-    canvas.Init(Color::White);
-    canvas.LoadFont(NotoSans_Bold, sizeof(NotoSans_Bold));
+    gui_init();
+    gui_set_input((int)1);
 
-    // canvas.DrawImage(0, 30, 320, 180, espressif_logo_featured);
-    canvas.DrawText(0, 220, 320, 20, "Connecting...", Color::Black, Color::White);
-
-    // gui_init();
-    // gui_set_input((int)1);
-
+#ifdef ARDUINO_ARCH_ESP32
     auto cfg = i2s.defaultConfig(RX_MODE);
     cfg.copyFrom(info);
     cfg.is_master = I2S_MASTER;
     cfg.pin_ws = I2S_WS;
     cfg.pin_bck = I2S_BCK;
     cfg.pin_data = I2S_SD;
+#endif
 
     // Decoders
     decoded_out.add(vu);
      //decoded_out.add(csv);
 
+  #ifdef ARDUINO_ARCH_ESP32
     i2s.begin(cfg);
+  #else
+    i2s.begin();
+  #endif
     vu.begin(info);
-
-    canvas.Clear(Color::Black);
 }
 
 void loop(){
   copier.copy();
 
-  // left_pb.value = vu.value_left();
-  // right_pb.value = vu.value_right();
+  left_pb.value = vu.value_left();
+  right_pb.value = vu.value_right();
 
-  // gui_update();
+  gui_update();
 }

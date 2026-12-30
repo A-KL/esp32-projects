@@ -37,9 +37,9 @@ TFT_eLabel i2s_label(&tft, "I2S", 4, TFT_GREEN);
 TFT_eLabel disabled_label(&tft, "OPT", 4, TFT_DARK_DARK_GRAY);
 TFT_eLabel ovr_label(&tft, "OVR", 4, TFT_DARK_DARK_GRAY);
 
-TFT_eProgressBar left_pb(&tft, &lime_segmented_pb_style, TFT_HEIGHT - 10, 20, 5, 10);
+TFT_eProgressBar left_pb(&tft, &lime_segmented_pb_style, 5, 10, TFT_HEIGHT - 10, 20);   // left, top, width, height
 TFT_eScale scale(&tft, {3, 1, 0, -1, -3, -5, -10, -20}, TFT_HEIGHT, 65, 0, 35);
-TFT_eProgressBar right_pb(&tft, &lime_segmented_pb_style, TFT_HEIGHT - 10, 20, 110, 10);
+TFT_eProgressBar right_pb(&tft, &lime_segmented_pb_style, 5, 110, TFT_HEIGHT - 10, 20); // left, top, width, height
 
 void gui_set_input(int input)
 {

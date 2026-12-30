@@ -17,9 +17,9 @@ AudioInfo info(I2S_SAMPLE_RATE, I2S_CHANNELS, I2S_BPS);
 
 VuMeter vu(AUDIO_VU_RATIO);
 MultiOutput decoded_out;
+  WAVDecoder wav;
+  EncodedAudioStream decoder(&decoded_out, &wav); // Decoder stream
 StreamCopy copier(decoded_out, i2s);
-
-//320x480
 
 void log_init()
 {
@@ -51,7 +51,7 @@ void setup() {
 
     // Decoders
     decoded_out.add(vu);
-     //decoded_out.add(csv);
+      //decoded_out.add(csv);
 
   #ifdef ARDUINO_ARCH_ESP32
     i2s.begin(cfg);

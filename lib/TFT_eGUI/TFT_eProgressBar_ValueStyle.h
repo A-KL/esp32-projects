@@ -23,7 +23,12 @@ class TFT_eProgressBar_SimpleValueStyle : public TFT_eProgressBar_ValueStyle
 
         virtual void render(TFT_eSprite* sprite, int left, int top, int w, int h, int value_w) const 
         {
-            _value_color->fillRect(sprite, left, top, value_w, h);
+            if (w >= h) {
+                _value_color->fillRect(sprite, left, top, value_w, h);
+            } else {
+                // vertical: value_w is the filled height, from the bottom up
+                _value_color->fillRect(sprite, left, top + h - value_w, w, value_w);
+            }
         };
 
     private:      
@@ -169,38 +174,36 @@ class TFT_eProgressBar_SegmentedValueStyle : public TFT_eProgressBar_ValueStyle
             }
         };
 
-        void render_vertical(TFT_eSprite* sprite, int left, int top, int w, int h, int value_h) const 
+        void render_vertical(TFT_eSprite* sprite, int left, int top, int w, int h, int value_h) const
         {
-            auto segment_h = (h - _segment_padding * (_segments_count - 1)) / _segments_count;
-            auto value_segments_count = value_h / (segment_h + _segment_padding);
+            if (_segments_count <= 0 || h <= 0) return;
 
-            auto value_color = _thresholds.begin()->second;
-            auto background_color = _bg_thresholds.begin()->second;
+            // Segments fill from the bottom up. The pitch is kept in 1/256 px so the
+            // rest of the height is spread over the segments and the bar fills all of h.
+            const int pitch256 = ((h + _segment_padding) << 8) / _segments_count;
+            const int value_segments_count = value_h * _segments_count / h;
+            const int bottom = top + h;
 
-            auto segment_top = h + top;
-            auto segment_full_h = (segment_h + _segment_padding);
-
-            for (auto i=0; i < value_segments_count; i++) 
-            {   
-                value_color->fillRect(sprite, left, segment_top, w, segment_h);
-                segment_top -= segment_full_h;
-
-                auto results = _thresholds.find(i);
-                if (results != _thresholds.end()) {
-                    value_color = results->second;
-                }
-            }
-
-            for (auto i=value_segments_count; i<=_segments_count; i++)
+            for (auto i = 0; i < _segments_count; i++)
             {
-               // auto segment_top = h + top - i * (segment_h + _segment_padding);
-                background_color->fillRect(sprite, left, segment_top, w, segment_h);
-                segment_top -= segment_full_h;
+                auto segment_bottom = bottom - ((i * pitch256) >> 8);
+                auto segment_top = bottom - (((i + 1) * pitch256) >> 8) + _segment_padding;
+                if (segment_top < top) segment_top = top;
+                if (segment_bottom <= segment_top) continue;
 
-                auto results = _bg_thresholds.find(i);
-                if (results != _bg_thresholds.end()) {
-                    background_color = results->second;
-                }
+                auto brush = i < value_segments_count
+                    ? brush_for(_thresholds, i)
+                    : brush_for(_bg_thresholds, i);
+                brush->fillRect(sprite, left, segment_top, w, segment_bottom - segment_top);
             }
         };
+
+        /// Colour of segment i: the entry with the highest index below i
+        /// (the same rule as the horizontal rendering), or the first entry
+        static const TFT_eColorBrush* brush_for(const std::map<int, const TFT_eColorBrush*>& thresholds, int i)
+        {
+            auto it = thresholds.upper_bound(i - 1);
+            if (it == thresholds.begin()) return it->second;
+            return (--it)->second;
+        }
 };

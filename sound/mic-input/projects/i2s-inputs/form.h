@@ -39,9 +39,28 @@ TFT_eLabel i2s_label(&tft, "I2S", 4, TFT_GREEN);
 TFT_eLabel disabled_label(&tft, "OPT", 4, TFT_DARK_DARK_GRAY);
 TFT_eLabel ovr_label(&tft, "OVR", 4, TFT_DARK_DARK_GRAY);
 
-TFT_eProgressBar left_pb(&tft, &lime_segmented_pb_style, 5, 10, TFT_HEIGHT - 10, 20);   // left, top, width, height
-TFT_eScale scale(&tft, {3, 1, 0, -1, -3, -5, -10, -20}, TFT_HEIGHT, 65, 0, 35);
-TFT_eProgressBar right_pb(&tft, &lime_segmented_pb_style, 5, 110, TFT_HEIGHT - 10, 20); // left, top, width, height
+// Screen areas (landscape: TFT_HEIGHT x TFT_WIDTH, e.g. 480 x 320):
+// header (empty for now), main section with the meter, footer with the labels
+constexpr int GUI_SCREEN_W = TFT_HEIGHT;
+constexpr int GUI_SCREEN_H = TFT_WIDTH;
+constexpr int GUI_HEADER_H = 32;
+constexpr int GUI_FOOTER_H = 32;
+constexpr int GUI_MAIN_TOP = GUI_HEADER_H;
+constexpr int GUI_FOOTER_TOP = GUI_SCREEN_H - GUI_FOOTER_H;
+constexpr int GUI_MAIN_H = GUI_FOOTER_TOP - GUI_MAIN_TOP;
+const static int GUI_DIVIDER_COLOR = TFT_DARK_DARK_GRAY;
+
+// The meter, upright and centred in the main section:
+// scale (65) | 5 | left_pb (20) | 10 | right_pb (20) = 120 px wide.
+// Progress bars and the scale taller than wide are drawn vertically.
+// A progress bar taller than wide is drawn vertically, filling from the bottom.
+constexpr int GUI_METER_W = 120;
+constexpr int GUI_METER_LEFT = 10;
+
+TFT_eScale scale(&tft, {0, -6, -12, -18, -24, -30, -36, -42}, 40, GUI_MAIN_H, GUI_METER_LEFT, GUI_MAIN_TOP);
+
+TFT_eProgressBar left_pb(&tft, &lime_segmented_pb_style, GUI_METER_LEFT + 70, GUI_MAIN_TOP + 5, 20, GUI_MAIN_H - 10);
+TFT_eProgressBar right_pb(&tft, &lime_segmented_pb_style, GUI_METER_LEFT + 100, GUI_MAIN_TOP + 5, 20, GUI_MAIN_H - 10);
 
 void gui_set_input(int input)
 {
@@ -102,11 +121,11 @@ void gui_meter_init()
     left_pb.max = 1200;
     left_pb.background_color = TFT_BLACK;
 
-    // Scale
+    // Scale: 3 at the top, -20 at the bottom
     scale.load_font(NotoSansBold15);
-    scale.interval_layout = Both;
+    scale.interval_layout = Bottom;     // vertical scale: marks on the right side only, next to the bars
     scale.show_labels = true;
-    scale.horizontal_labels = false;
+    scale.horizontal_labels = true;     // upright text
 
     // Right progress bar
     right_pb.max = 1200;
@@ -127,37 +146,30 @@ void gui_meter_init()
     scale.begin();
 }
 
-void gui_labels_init() 
+void gui_header_init()
 {
-    auto top = TFT_HEIGHT - 40;
+    // empty for now: only the divider to the main section
+    tft.drawFastHLine(0, GUI_HEADER_H - 1, GUI_SCREEN_W, GUI_DIVIDER_COLOR);
+}
 
-    adc_label.left = 15;
-    adc_label.top = top;
+/// Places a label in the footer, vertically centred (its height is known after init())
+void gui_footer_label_init(TFT_eLabel& label, int left)
+{
+    label.load_font(NotoSansMonoSCB20);
+    label.init();
+    label.left = left;
+    label.top = GUI_FOOTER_TOP + (GUI_FOOTER_H - label.height) / 2;
+    label.begin();
+}
 
-    adc_label.load_font(NotoSansMonoSCB20);
-    adc_label.init();
-    adc_label.begin();
+void gui_footer_init()
+{
+    tft.drawFastHLine(0, GUI_FOOTER_TOP, GUI_SCREEN_W, GUI_DIVIDER_COLOR);
 
-    i2s_label.left = adc_label.left + adc_label.width + 5;
-    i2s_label.top = top;
-
-    i2s_label.load_font(NotoSansMonoSCB20);
-    i2s_label.init();
-    i2s_label.begin();
-
-    disabled_label.left = i2s_label.left + i2s_label.width + 5;
-    disabled_label.top = top;
-
-    disabled_label.load_font(NotoSansMonoSCB20);
-    disabled_label.init();
-    disabled_label.begin();
-
-    ovr_label.left = disabled_label.left + disabled_label.width + 5;
-    ovr_label.top = top;
-
-    ovr_label.load_font(NotoSansMonoSCB20);
-    ovr_label.init();
-    ovr_label.begin();
+    gui_footer_label_init(adc_label, 15);
+    gui_footer_label_init(i2s_label, adc_label.left + adc_label.width + 5);
+    gui_footer_label_init(disabled_label, i2s_label.left + i2s_label.width + 5);
+    gui_footer_label_init(ovr_label, disabled_label.left + disabled_label.width + 5);
 }
 
 void gui_progress_bars_update()
@@ -167,7 +179,7 @@ void gui_progress_bars_update()
     left_pb.update();
     right_pb.update();
 
-    ovr_label.update();
+    // ovr_label.update();
 
     // if (last_update_ms - millis() > 100) {
     //     last_update_ms = millis();
@@ -190,8 +202,9 @@ void gui_init()
 
     InitFont();
 
+    gui_header_init();
     gui_meter_init();
-    gui_labels_init();
+    gui_footer_init();
 
     //gui_notify_init();
     //gui_init_spectrum();

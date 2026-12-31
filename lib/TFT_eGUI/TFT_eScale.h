@@ -48,6 +48,12 @@ class TFT_eScale : public TFT_eWidget
 
         void begin() 
         {
+            // a scale taller than wide is drawn vertically
+            if (height > width) {
+                begin_vertical();
+                return;
+            }
+
             auto mark_w = interval_width;
             auto marks_count = _values.size();
 
@@ -143,6 +149,97 @@ class TFT_eScale : public TFT_eWidget
     private:
         std::vector<int> _values;
         TFT_eSprite _text_rotation;
+
+        /// Vertical scale: the first value at the top, the last at the bottom.
+        /// interval_layout Top puts the marks on the left side, Bottom on the
+        /// right side, Both on both sides; the labels are in between.
+        /// horizontal_labels: true for upright text, false for text turned 90 degrees.
+        void begin_vertical()
+        {
+            const int marks_count = _values.size();
+            if (marks_count < 2) {
+                push(left, top);
+                return;
+            }
+
+            const int mark_w = interval_width;
+            const bool left_marks = show_intervals && (interval_layout == Top || interval_layout == Both);
+            const bool right_marks = show_intervals && (interval_layout == Bottom || interval_layout == Both);
+
+            // marks get the width that is left next to the widest label
+            int text_w = 0;
+            if (show_labels) {
+                for (auto value : _values) {
+                    auto text_width = _canvas.textWidth(std::to_string(value).c_str()) + 1;
+                    if (!horizontal_labels) text_width = _canvas.fontHeight() + 1;
+                    if (text_w < text_width) text_w = text_width;
+                }
+            }
+            const int sides = (left_marks ? 1 : 0) + (right_marks ? 1 : 0);
+            const int marks_length = sides > 0 ? (width - text_w - 8) / sides : 0;
+
+            // marks from start_padding at the top to start_padding above the bottom
+            const float interval = (float)(height - 2 * start_padding) / (marks_count - 1);
+            auto mark_y = [&](float i) { return start_padding + (int)(i * interval); };
+
+            for (auto i = 0; i < marks_count; i++)
+            {
+                const int y = mark_y(i);
+
+                if (marks_length > 0) {
+                    if (left_marks) {
+                        _canvas.fillRect(0, y - mark_w / 2, marks_length, mark_w, foreground_color);
+                    }
+                    if (right_marks) {
+                        _canvas.fillRect(width - marks_length, y - mark_w / 2, marks_length, mark_w, foreground_color);
+                    }
+
+                    if (show_sub_intervals && i + 1 < marks_count) {
+                        const int sub_y = mark_y(i + 0.5f);
+                        if (left_marks) {
+                            _canvas.fillRect(0, sub_y - mark_w / 2, marks_length / 2, mark_w, foreground_color);
+                        }
+                        if (right_marks) {
+                            _canvas.fillRect(width - marks_length / 2, sub_y - mark_w / 2, marks_length / 2, mark_w, foreground_color);
+                        }
+                    }
+                }
+
+                if (show_labels)
+                {
+                    // middle of the space between the marks
+                    const int text_left = left_marks ? marks_length : 0;
+                    const int text_right = right_marks ? width - marks_length : width;
+                    const int text_x = (text_left + text_right) / 2;
+                    const auto label = std::to_string(_values[i]);
+
+                    if (horizontal_labels)
+                    {
+                        _canvas.setTextColor(foreground_color, background_color);
+                        _canvas.setTextDatum(MC_DATUM);     // centred on the mark
+                        _canvas.drawString(label.c_str(), text_x, y);
+                        _canvas.setTextDatum(TL_DATUM);
+                    }
+                    else
+                    {
+                        auto label_w = _canvas.textWidth(label.c_str()) + 1;
+                        auto label_h = _canvas.fontHeight() + 1;
+
+                        _text_rotation.setColorDepth(16);
+                        _text_rotation.createSprite(label_w, label_h);
+                        _text_rotation.setSwapBytes(true);
+                        _text_rotation.setTextColor(foreground_color, background_color);
+                        _text_rotation.drawString(label.c_str(), 0, 0);
+
+                        _canvas.setPivot(text_x, y);
+                        _text_rotation.pushRotated(&_canvas, 90, background_color);
+                        _text_rotation.deleteSprite();
+                    }
+                }
+            }
+
+            push(left, top);
+        }
 
         int get_indicator_length_horizontal() 
         {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <math.h>
+
 #include "TFT_eSPI_Ex.h"
 #include "TFT_eColorBrush.h"
 
@@ -46,9 +48,12 @@ class TFT_eProgressBar : public TFT_eWidget
 
         _canvas.fillRect(left_act, top_act, w, h, background_color);
 
-        int value_w = fmap(value, min, max, 0, w);
+        // a bar taller than wide is vertical: the value fills its height
+        auto length = h > w ? h : w;
+        auto clamped = value < min ? min : (value > max ? max : value);
+        int value_length = fmap(clamped, min, max, 0, length);
 
-        value_style->render(&_canvas, left_act, top_act, w, h, value_w);
+        value_style->render(&_canvas, left_act, top_act, w, h, value_length);
         
         push();
     }
@@ -79,6 +84,7 @@ class TFT_eProgressBar : public TFT_eWidget
                 border_color);
         }
 
+        _value = NAN;   // always draw once, whatever the start value is
         update();
     }
 

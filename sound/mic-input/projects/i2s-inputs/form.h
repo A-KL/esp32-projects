@@ -40,8 +40,9 @@ constexpr int GUI_FOOTER_TOP = GUI_SCREEN_H - GUI_FOOTER_H;
 constexpr int GUI_MAIN_H = GUI_FOOTER_TOP - GUI_MAIN_TOP;
 const static int GUI_DIVIDER_COLOR = TFT_DARK_DARK_GRAY;
 
-// The meter in the main section: the scale on the left, then 8 upright
-// progress bars (7.1 surround) in 4 pairs, with the channel names below.
+// The meter in the main section: a scale on the left and on the right, in
+// between 8 upright progress bars (7.1 surround) in 4 pairs, with the channel
+// names below. The layout is symmetric.
 // Progress bars and the scale taller than wide are drawn vertically.
 constexpr int GUI_METER_LEFT = 10;
 constexpr int GUI_SCALE_W = 40;
@@ -50,19 +51,26 @@ constexpr int GUI_CHANNELS = 8;
 constexpr int GUI_BAR_W = 16;
 constexpr int GUI_CHANNEL_LABEL_H = 20;
 constexpr int GUI_BAR_TOP = GUI_MAIN_TOP + GUI_SCALE_PADDING;
-// Bar height: exactly whole segments (as in lime_segmented_pb_style: 32
-// segments, 3 px apart) plus the bar's 1 px inner margin at top and bottom,
+// Bar height: exactly whole segments (level_pb_style: 32 segments,
+// 3 px apart) plus the bar's 1 px inner margin at top and bottom,
 // so all segments have the same height and the bar ends at the scale marks.
 constexpr int GUI_SEGMENTS = 32;
 constexpr int GUI_SEGMENT_GAP = 3;
 constexpr int GUI_BAR_MAX_H = GUI_MAIN_H - GUI_SCALE_PADDING - GUI_CHANNEL_LABEL_H - 3;
 constexpr int GUI_SEGMENT_H = (GUI_BAR_MAX_H - 2 - GUI_SEGMENT_GAP * (GUI_SEGMENTS - 1)) / GUI_SEGMENTS;
 constexpr int GUI_BAR_H = GUI_SEGMENTS * GUI_SEGMENT_H + GUI_SEGMENT_GAP * (GUI_SEGMENTS - 1) + 2;
+
+// Level bars: green, red in the top 10 %, switched off segments dark gray
+const static TFT_eSolidBrush OffSegmentBrush(TFT_DARK_DARK_GRAY);
+const static TFT_eProgressBar_SegmentedValueStyle level_pb_style(
+    &GreenBrush, &RedBrush, &OffSegmentBrush, &OffSegmentBrush, GUI_SEGMENT_GAP, GUI_SEGMENTS);
+constexpr int GUI_SCALE_RIGHT_LEFT = GUI_SCREEN_W - GUI_METER_LEFT - GUI_SCALE_W;   // mirror of scale_left
 constexpr int GUI_BARS_LEFT = GUI_METER_LEFT + GUI_SCALE_W + 10;
+constexpr int GUI_BARS_RIGHT = GUI_SCALE_RIGHT_LEFT - 10;
 constexpr int GUI_PAIRS = GUI_CHANNELS / 2;
 constexpr int GUI_PAIR_GAP = 10;                    // between the two bars of a pair
 constexpr int GUI_PAIR_W = 2 * GUI_BAR_W + GUI_PAIR_GAP;
-constexpr int GUI_PAIR_PITCH = (GUI_SCREEN_W - 5 - GUI_BARS_LEFT) / GUI_PAIRS;
+constexpr int GUI_PAIR_PITCH = (GUI_BARS_RIGHT - GUI_BARS_LEFT) / GUI_PAIRS;
 
 /// Pairs are spread evenly, the two bars of a pair stand close together
 constexpr int gui_bar_left(int channel)
@@ -98,15 +106,23 @@ TFT_eScale scale_left(&tft,
     GUI_METER_LEFT, 
     GUI_BAR_TOP - 5);
 
+// the same scale on the right side of the screen
+TFT_eScale scale_right(&tft, 
+    {0, -6, -12, -18, -24, -30, -36, -42}, 
+    GUI_SCALE_W,
+    GUI_BAR_H + 5 * 2,
+    GUI_SCALE_RIGHT_LEFT, 
+    GUI_BAR_TOP - 5);
+
 TFT_eProgressBar channel_pb[GUI_CHANNELS] = {
-    { &tft, &lime_segmented_pb_style, gui_bar_left(0), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },   // left, top, width, height
-    { &tft, &lime_segmented_pb_style, gui_bar_left(1), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
-    { &tft, &lime_segmented_pb_style, gui_bar_left(2), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
-    { &tft, &lime_segmented_pb_style, gui_bar_left(3), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
-    { &tft, &lime_segmented_pb_style, gui_bar_left(4), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
-    { &tft, &lime_segmented_pb_style, gui_bar_left(5), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
-    { &tft, &lime_segmented_pb_style, gui_bar_left(6), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
-    { &tft, &lime_segmented_pb_style, gui_bar_left(7), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &level_pb_style, gui_bar_left(0), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },   // left, top, width, height
+    { &tft, &level_pb_style, gui_bar_left(1), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &level_pb_style, gui_bar_left(2), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &level_pb_style, gui_bar_left(3), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &level_pb_style, gui_bar_left(4), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &level_pb_style, gui_bar_left(5), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &level_pb_style, gui_bar_left(6), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &level_pb_style, gui_bar_left(7), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
 };
 
 // the stereo input drives the front pair
@@ -180,6 +196,15 @@ void gui_meter_init()
 
     scale_left.init();
     scale_left.begin();
+
+    scale_right.load_font(NotoSansBold15);
+    scale_right.start_padding = GUI_SCALE_PADDING;
+    scale_right.interval_layout = Top;      // vertical scale: marks on the left side only, next to the bars
+    scale_right.show_labels = true;
+    scale_right.horizontal_labels = true;   // upright text
+
+    scale_right.init();
+    scale_right.begin();
 
     // Progress bars with the channel names below
     for (int i = 0; i < GUI_CHANNELS; i++) {

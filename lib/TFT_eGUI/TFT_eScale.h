@@ -3,6 +3,7 @@
 #include <vector>
 #include "TFT_eSPI_Ex.h"
 #include "TFT_eWidget.h"
+#include "TFT_eText.h"
 
 enum TFT_eScale_Indicators {
     None = 0,
@@ -42,6 +43,10 @@ class TFT_eScale : public TFT_eWidget
         {
             TFT_eWidget::load_font(array);
             _text_rotation.loadFont(array);
+        }
+
+        void fontSize(uint8_t size) {
+            _fontSize = size;
         }
 
         void update() {}
@@ -89,10 +94,10 @@ class TFT_eScale : public TFT_eWidget
 
             if (show_labels) 
             {
-                _canvas.setTextColor(foreground_color, background_color);
+                //_canvas.setTextColor(foreground_color, background_color);
                 
                 auto text_center = get_text_center();
-                auto text_h = _canvas.fontHeight() + 1;
+                auto text_h = fontHeight(_canvas) + 1;
 
                 for (auto i = 0; i < marks_count; i++)
                 {
@@ -100,14 +105,21 @@ class TFT_eScale : public TFT_eWidget
 
                     if (!horizontal_labels)
                     {
-                        auto text_w = _canvas.textWidth(label) + 1;
+                        auto text_w = textWidth(_canvas, label) + 1;
 
                         _text_rotation.setColorDepth(16);
                         _text_rotation.createSprite(text_w, text_h);
                         _text_rotation.setSwapBytes(true);
-                        _text_rotation.setTextColor(foreground_color, background_color);
 
-                        _text_rotation.drawString(label, 0, 0);
+                        // _text_rotation.setTextColor(foreground_color, background_color);
+                        // _text_rotation.drawString(label, 0, 0);
+
+                        drawCenteredString(_text_rotation, 
+                                0,0, 
+                                label, _fontSize, 
+                                foreground_color, background_color);
+
+                        
                         _canvas.setPivot(start_padding + long_marks_interval * i - mark_w/2, text_center); //long_marks_length + text_h
 
                         _text_rotation.pushRotated(&_canvas, 90, background_color);
@@ -115,7 +127,18 @@ class TFT_eScale : public TFT_eWidget
                     }
                     else
                     {
-                        _canvas.drawCentreString(label, start_padding + long_marks_interval * i - mark_w/2, text_center - text_h / 2, 1);
+                        // _canvas.drawCentreString(
+                        //     label, 
+                        //     start_padding + long_marks_interval * i - mark_w/2, 
+                        //     text_center - text_h / 2, 
+                        //     1);
+
+                        drawCenteredString(_canvas, 
+                                start_padding + long_marks_interval * i - mark_w/2, 
+                                text_center - text_h / 2,
+                                label,
+                                12,
+                                foreground_color, background_color);
                     }
                 }
             }
@@ -150,6 +173,8 @@ class TFT_eScale : public TFT_eWidget
         std::vector<int> _values;
         TFT_eSprite _text_rotation;
 
+        uint8_t _fontSize = 12;
+
         /// Vertical scale: the first value at the top, the last at the bottom.
         /// interval_layout Top puts the marks on the left side, Bottom on the
         /// right side, Both on both sides; the labels are in between.
@@ -170,8 +195,8 @@ class TFT_eScale : public TFT_eWidget
             int text_w = 0;
             if (show_labels) {
                 for (auto value : _values) {
-                    auto text_width = _canvas.textWidth(std::to_string(value).c_str()) + 1;
-                    if (!horizontal_labels) text_width = _canvas.fontHeight() + 1;
+                    auto text_width = textWidth(_canvas, std::to_string(value).c_str()) + 1;
+                    if (!horizontal_labels) text_width = fontHeight(_canvas) + 1;
                     if (text_w < text_width) text_w = text_width;
                 }
             }
@@ -215,21 +240,32 @@ class TFT_eScale : public TFT_eWidget
 
                     if (horizontal_labels)
                     {
-                        _canvas.setTextColor(foreground_color, background_color);
-                        _canvas.setTextDatum(MC_DATUM);     // centred on the mark
-                        _canvas.drawString(label.c_str(), text_x, y);
-                        _canvas.setTextDatum(TL_DATUM);
+                        // _canvas.setTextColor(foreground_color, background_color);
+                        // _canvas.setTextDatum(MC_DATUM);     // centred on the mark
+                        // _canvas.drawString(label.c_str(), text_x, y);
+                        // _canvas.setTextDatum(TL_DATUM);
+
+                        // setTextColor(_canvas, foreground_color, background_color);
+                        drawCenteredString(_canvas, 
+                            text_x, y, 
+                            label.c_str(), _fontSize, 
+                            foreground_color, background_color);
                     }
                     else
                     {
-                        auto label_w = _canvas.textWidth(label.c_str()) + 1;
-                        auto label_h = _canvas.fontHeight() + 1;
+                        auto label_w = textWidth(_canvas, label.c_str()) + 1;
+                        auto label_h = fontHeight(_canvas) + 1;
 
                         _text_rotation.setColorDepth(16);
                         _text_rotation.createSprite(label_w, label_h);
                         _text_rotation.setSwapBytes(true);
-                        _text_rotation.setTextColor(foreground_color, background_color);
-                        _text_rotation.drawString(label.c_str(), 0, 0);
+                        // _text_rotation.setTextColor(foreground_color, background_color);
+                        // _text_rotation.drawString(label.c_str(), 0, 0);
+
+                        drawCenteredString(_text_rotation, 
+                            0, 0, 
+                            label.c_str(), _fontSize,
+                            foreground_color, background_color);
 
                         _canvas.setPivot(text_x, y);
                         _text_rotation.pushRotated(&_canvas, 90, background_color);
@@ -246,9 +282,9 @@ class TFT_eScale : public TFT_eWidget
             switch (interval_layout) {
                 case Top:
                 case Bottom:
-                    return height - _canvas.fontHeight() - 12;
+                    return height - fontHeight(_canvas) - 12;
                 case Both:
-                    return (height - _canvas.fontHeight())/ 2 - 12;
+                    return (height - fontHeight(_canvas))/ 2 - 12;
                 default:
                     break;
             }
@@ -259,7 +295,7 @@ class TFT_eScale : public TFT_eWidget
         {
             auto result = -1;
             for(const int &i : _values) {
-                auto text_width = _canvas.textWidth(std::to_string(_values[i]).c_str()) + 1;
+                auto text_width = textWidth(_canvas, std::to_string(_values[i]).c_str()) + 1;
                 if (result < text_width) {
                     result = text_width;
                 }

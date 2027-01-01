@@ -187,21 +187,23 @@ void gui_notify_init()
 
 void gui_meter_init() 
 {
-    scale_left.load_font(NotoSansBold15);
+    // scale_left.load_font(NotoSansBold15);
     scale_left.start_padding = GUI_SCALE_PADDING;
     scale_left.interval_layout = Bottom;     // vertical scale: marks on the right side only, next to the bars
     scale_left.show_labels = true;
     scale_left.horizontal_labels = true;     // upright text
+    scale_left.fontSize(10);
     // scale.background_color = TFT_RED;
 
     scale_left.init();
     scale_left.begin();
 
-    scale_right.load_font(NotoSansBold15);
+    // scale_right.load_font(NotoSansBold15);
     scale_right.start_padding = GUI_SCALE_PADDING;
     scale_right.interval_layout = Top;      // vertical scale: marks on the left side only, next to the bars
     scale_right.show_labels = true;
     scale_right.horizontal_labels = true;   // upright text
+    scale_right.fontSize(10);
 
     scale_right.init();
     scale_right.begin();
@@ -276,7 +278,7 @@ void gui_init()
     tft.setSwapBytes(true);
     tft.fillScreen(TFT_BLACK);
 
-    InitFont();
+    loadFont(tft, NotoSans_Bold, sizeof(NotoSans_Bold));
 
     gui_header_init();
     gui_meter_init();

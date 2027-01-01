@@ -29,61 +29,115 @@ const static TFT_eProgressBar_SegmentedValueStyle lime_segmented_vertical_style(
     3, 
     60);
 
-TFT_eLed main_led(&tft);
-TFT_eLed second_led(&tft);
-
-TFT_ePanel main_panel(&tft, &YellowChevronBrush, 0, 100, TFT_HEIGHT, 20);
-
-TFT_eLabel adc_label(&tft, "ADC", 4, TFT_DARK_DARK_GRAY);
-TFT_eLabel i2s_label(&tft, "I2S", 4, TFT_GREEN);
-TFT_eLabel disabled_label(&tft, "OPT", 4, TFT_DARK_DARK_GRAY);
-TFT_eLabel ovr_label(&tft, "OVR", 4, TFT_DARK_DARK_GRAY);
-
 // Screen areas (landscape: TFT_HEIGHT x TFT_WIDTH, e.g. 480 x 320):
 // header (empty for now), main section with the meter, footer with the labels
 constexpr int GUI_SCREEN_W = TFT_HEIGHT;
 constexpr int GUI_SCREEN_H = TFT_WIDTH;
-constexpr int GUI_HEADER_H = 32;
-constexpr int GUI_FOOTER_H = 32;
+constexpr int GUI_HEADER_H = 30;
+constexpr int GUI_FOOTER_H = 30;
 constexpr int GUI_MAIN_TOP = GUI_HEADER_H;
 constexpr int GUI_FOOTER_TOP = GUI_SCREEN_H - GUI_FOOTER_H;
 constexpr int GUI_MAIN_H = GUI_FOOTER_TOP - GUI_MAIN_TOP;
 const static int GUI_DIVIDER_COLOR = TFT_DARK_DARK_GRAY;
 
-// The meter, upright and centred in the main section:
-// scale (65) | 5 | left_pb (20) | 10 | right_pb (20) = 120 px wide.
+// The meter in the main section: the scale on the left, then 8 upright
+// progress bars (7.1 surround) in 4 pairs, with the channel names below.
 // Progress bars and the scale taller than wide are drawn vertically.
-// A progress bar taller than wide is drawn vertically, filling from the bottom.
-constexpr int GUI_METER_W = 120;
 constexpr int GUI_METER_LEFT = 10;
+constexpr int GUI_SCALE_W = 40;
+constexpr int GUI_SCALE_PADDING = 10;               // TFT_eScale::start_padding
+constexpr int GUI_CHANNELS = 8;
+constexpr int GUI_BAR_W = 16;
+constexpr int GUI_CHANNEL_LABEL_H = 20;
+constexpr int GUI_BAR_TOP = GUI_MAIN_TOP + GUI_SCALE_PADDING;
+// Bar height: exactly whole segments (as in lime_segmented_pb_style: 32
+// segments, 3 px apart) plus the bar's 1 px inner margin at top and bottom,
+// so all segments have the same height and the bar ends at the scale marks.
+constexpr int GUI_SEGMENTS = 32;
+constexpr int GUI_SEGMENT_GAP = 3;
+constexpr int GUI_BAR_MAX_H = GUI_MAIN_H - GUI_SCALE_PADDING - GUI_CHANNEL_LABEL_H - 3;
+constexpr int GUI_SEGMENT_H = (GUI_BAR_MAX_H - 2 - GUI_SEGMENT_GAP * (GUI_SEGMENTS - 1)) / GUI_SEGMENTS;
+constexpr int GUI_BAR_H = GUI_SEGMENTS * GUI_SEGMENT_H + GUI_SEGMENT_GAP * (GUI_SEGMENTS - 1) + 2;
+constexpr int GUI_BARS_LEFT = GUI_METER_LEFT + GUI_SCALE_W + 10;
+constexpr int GUI_PAIRS = GUI_CHANNELS / 2;
+constexpr int GUI_PAIR_GAP = 10;                    // between the two bars of a pair
+constexpr int GUI_PAIR_W = 2 * GUI_BAR_W + GUI_PAIR_GAP;
+constexpr int GUI_PAIR_PITCH = (GUI_SCREEN_W - 5 - GUI_BARS_LEFT) / GUI_PAIRS;
 
-TFT_eScale scale(&tft, {0, -6, -12, -18, -24, -30, -36, -42}, 40, GUI_MAIN_H, GUI_METER_LEFT, GUI_MAIN_TOP);
+/// Pairs are spread evenly, the two bars of a pair stand close together
+constexpr int gui_bar_left(int channel)
+{
+    return GUI_BARS_LEFT + (channel / 2) * GUI_PAIR_PITCH + (GUI_PAIR_PITCH - GUI_PAIR_W) / 2
+        + (channel % 2) * (GUI_BAR_W + GUI_PAIR_GAP);
+}
 
-TFT_eProgressBar left_pb(&tft, &lime_segmented_pb_style, GUI_METER_LEFT + 70, GUI_MAIN_TOP + 5, 20, GUI_MAIN_H - 10);
-TFT_eProgressBar right_pb(&tft, &lime_segmented_pb_style, GUI_METER_LEFT + 100, GUI_MAIN_TOP + 5, 20, GUI_MAIN_H - 10);
+// Channel order of the bars (index into channel_pb)
+enum gui_channel_t {
+    FRONT_LEFT = 0, 
+    FRONT_RIGHT, 
+    CENTER, LFE,
+    SIDE_LEFT, 
+    SIDE_RIGHT, 
+    REAR_LEFT, 
+    REAR_RIGHT
+};
+
+TFT_eLed main_led(&tft);
+TFT_eLed second_led(&tft);
+
+TFT_eLabel bps_label(&tft, "32 bps", 2, TFT_DARK_DARK_GRAY);
+TFT_eLabel freq_label(&tft, "44K Hz", 2, TFT_GREEN);
+
+TFT_ePanel main_panel(&tft, &YellowChevronBrush, 0, 100, TFT_HEIGHT, 20);
+
+// the first and last mark of the scale at the top and bottom of the bars
+TFT_eScale scale_left(&tft, 
+    {0, -6, -12, -18, -24, -30, -36, -42}, 
+    GUI_SCALE_W,
+    GUI_BAR_H + 5 * 2,
+    GUI_METER_LEFT, 
+    GUI_BAR_TOP - 5);
+
+TFT_eProgressBar channel_pb[GUI_CHANNELS] = {
+    { &tft, &lime_segmented_pb_style, gui_bar_left(0), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },   // left, top, width, height
+    { &tft, &lime_segmented_pb_style, gui_bar_left(1), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &lime_segmented_pb_style, gui_bar_left(2), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &lime_segmented_pb_style, gui_bar_left(3), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &lime_segmented_pb_style, gui_bar_left(4), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &lime_segmented_pb_style, gui_bar_left(5), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &lime_segmented_pb_style, gui_bar_left(6), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+    { &tft, &lime_segmented_pb_style, gui_bar_left(7), GUI_BAR_TOP, GUI_BAR_W, GUI_BAR_H },
+};
+
+// the stereo input drives the front pair
+TFT_eProgressBar& left_pb = channel_pb[FRONT_LEFT];
+TFT_eProgressBar& right_pb = channel_pb[FRONT_RIGHT];
+
+TFT_eLabel channel_label[GUI_CHANNELS] = {
+    { &tft, "FL" }, { &tft, "FR" }, { &tft, "C" }, { &tft, "LFE" },
+    { &tft, "SL" }, { &tft, "SR" }, { &tft, "RL" }, { &tft, "RR" },
+};
 
 void gui_set_input(int input)
 {
-    adc_label.foreground_color = TFT_DARK_DARK_GRAY;
-    i2s_label.foreground_color = TFT_DARK_DARK_GRAY;
-    disabled_label.foreground_color = TFT_DARK_DARK_GRAY;
+    bps_label.foreground_color = TFT_DARK_DARK_GRAY;
+    freq_label.foreground_color = TFT_DARK_DARK_GRAY;
 
-    switch (input)
-    {
-    case 0:
-        adc_label.foreground_color = TFT_CYAN;
-        break;
-     case 1:
-        i2s_label.foreground_color = TFT_GREEN;
-        break;
-    case 2:
-        disabled_label.foreground_color = TFT_YELLOW;
-        break;
-    }
+    // switch (input)
+    // {
+    // case 0:
+    //     adc_label.foreground_color = TFT_CYAN;
+    //     break;
+    //  case 1:
+    //     i2s_label.foreground_color = TFT_GREEN;
+    //     break;
+    // case 2:
+    //     disabled_label.foreground_color = TFT_YELLOW;
+    //     break;
+    // }
 
-    adc_label.update();
-    i2s_label.update();
-    disabled_label.update();
+    bps_label.update();
+    freq_label.update();
 }
 
 void gui_led_init() 
@@ -117,33 +171,33 @@ void gui_notify_init()
 
 void gui_meter_init() 
 {
-    // Left progress bar
-    left_pb.max = 1200;
-    left_pb.background_color = TFT_BLACK;
+    scale_left.load_font(NotoSansBold15);
+    scale_left.start_padding = GUI_SCALE_PADDING;
+    scale_left.interval_layout = Bottom;     // vertical scale: marks on the right side only, next to the bars
+    scale_left.show_labels = true;
+    scale_left.horizontal_labels = true;     // upright text
+    // scale.background_color = TFT_RED;
 
-    // Scale: 3 at the top, -20 at the bottom
-    scale.load_font(NotoSansBold15);
-    scale.interval_layout = Bottom;     // vertical scale: marks on the right side only, next to the bars
-    scale.show_labels = true;
-    scale.horizontal_labels = true;     // upright text
+    scale_left.init();
+    scale_left.begin();
 
-    // Right progress bar
-    right_pb.max = 1200;
-    right_pb.background_color = TFT_BLACK;
+    // Progress bars with the channel names below
+    for (int i = 0; i < GUI_CHANNELS; i++) {
+        auto& pb = channel_pb[i];
+        pb.max = 1200;
+        pb.value = 1200;                   // TFT_eProgressBar starts at 50
+        pb.background_color = TFT_BLACK;
+        pb.init();
+        pb.begin();
 
-    // right_pb.borders_thickness[0] = 1;
-    // right_pb.borders_thickness[1] = 1;
-    // right_pb.borders_thickness[2] = 1;
-    // right_pb.borders_thickness[3] = 1; 
-
-    left_pb.init();
-    right_pb.init();
-
-    left_pb.begin();
-    right_pb.begin();
-
-    scale.init();
-    scale.begin();
+        auto& label = channel_label[i];
+        label.foreground_color = TFT_LIGHTGREY;
+        label.load_font(NotoSansBold15);
+        label.init();                   // size from the text
+        label.left = gui_bar_left(i) + GUI_BAR_W / 2 - label.width / 2;
+        label.top = GUI_BAR_TOP + GUI_BAR_H + 3 + (GUI_CHANNEL_LABEL_H - label.height) / 2;
+        label.begin();
+    }
 }
 
 void gui_header_init()
@@ -166,18 +220,15 @@ void gui_footer_init()
 {
     tft.drawFastHLine(0, GUI_FOOTER_TOP, GUI_SCREEN_W, GUI_DIVIDER_COLOR);
 
-    gui_footer_label_init(adc_label, 15);
-    gui_footer_label_init(i2s_label, adc_label.left + adc_label.width + 5);
-    gui_footer_label_init(disabled_label, i2s_label.left + i2s_label.width + 5);
-    gui_footer_label_init(ovr_label, disabled_label.left + disabled_label.width + 5);
+    gui_footer_label_init(bps_label, 15);
+    gui_footer_label_init(freq_label, bps_label.left + bps_label.width + 5);
 }
 
 void gui_progress_bars_update()
 {
-    ovr_label.foreground_color = right_pb.value > 1000 ? TFT_RED : TFT_DARK_DARK_GRAY;
-
-    left_pb.update();
-    right_pb.update();
+    for (auto& pb : channel_pb) {
+        pb.update();
+    }
 
     // ovr_label.update();
 

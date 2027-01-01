@@ -178,23 +178,23 @@ class TFT_eProgressBar_SegmentedValueStyle : public TFT_eProgressBar_ValueStyle
         {
             if (_segments_count <= 0 || h <= 0) return;
 
-            // Segments fill from the bottom up. The pitch is kept in 1/256 px so the
-            // rest of the height is spread over the segments and the bar fills all of h.
-            const int pitch256 = ((h + _segment_padding) << 8) / _segments_count;
+            // Segments fill from the bottom up, all with the same height. Pixels that
+            // do not make a whole segment are split above and below the segments.
+            const int segment_h = (h - _segment_padding * (_segments_count - 1)) / _segments_count;
+            if (segment_h <= 0) return;
+            const int segment_pitch = segment_h + _segment_padding;
+            const int used_h = _segments_count * segment_h + (_segments_count - 1) * _segment_padding;
+            const int bottom = top + h - (h - used_h) / 2;
             const int value_segments_count = value_h * _segments_count / h;
-            const int bottom = top + h;
 
             for (auto i = 0; i < _segments_count; i++)
             {
-                auto segment_bottom = bottom - ((i * pitch256) >> 8);
-                auto segment_top = bottom - (((i + 1) * pitch256) >> 8) + _segment_padding;
-                if (segment_top < top) segment_top = top;
-                if (segment_bottom <= segment_top) continue;
+                auto segment_top = bottom - i * segment_pitch - segment_h;
 
                 auto brush = i < value_segments_count
                     ? brush_for(_thresholds, i)
                     : brush_for(_bg_thresholds, i);
-                brush->fillRect(sprite, left, segment_top, w, segment_bottom - segment_top);
+                brush->fillRect(sprite, left, segment_top, w, segment_h);
             }
         };
 

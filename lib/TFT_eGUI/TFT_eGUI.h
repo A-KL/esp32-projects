@@ -10,6 +10,7 @@
 #endif
 
 #include "TFT_eColors.h"
+#include "TFT_eWidget.h"
 #include "TFT_eText.h"
 #include "TFT_eCassette.h"
 #include "TFT_eColorBrush.h"

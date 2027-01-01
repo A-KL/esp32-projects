@@ -187,18 +187,15 @@ void gui_notify_init()
 
 void gui_meter_init() 
 {
-    // scale_left.load_font(NotoSansBold15);
     scale_left.start_padding = GUI_SCALE_PADDING;
     scale_left.interval_layout = Bottom;     // vertical scale: marks on the right side only, next to the bars
     scale_left.show_labels = true;
     scale_left.horizontal_labels = true;     // upright text
     scale_left.fontSize(10);
-    // scale.background_color = TFT_RED;
 
     scale_left.init();
     scale_left.begin();
 
-    // scale_right.load_font(NotoSansBold15);
     scale_right.start_padding = GUI_SCALE_PADDING;
     scale_right.interval_layout = Top;      // vertical scale: marks on the left side only, next to the bars
     scale_right.show_labels = true;
@@ -219,7 +216,6 @@ void gui_meter_init()
 
         auto& label = channel_label[i];
         label.foreground_color = TFT_LIGHTGREY;
-        label.load_font(NotoSansBold15);
         label.init();                   // size from the text
         label.left = gui_bar_left(i) + GUI_BAR_W / 2 - label.width / 2;
         label.top = GUI_BAR_TOP + GUI_BAR_H + 3 + (GUI_CHANNEL_LABEL_H - label.height) / 2;
@@ -236,7 +232,6 @@ void gui_header_init()
 /// Places a label in the footer, vertically centred (its height is known after init())
 void gui_footer_label_init(TFT_eLabel& label, int left)
 {
-    label.load_font(NotoSansMonoSCB20);
     label.init();
     label.left = left;
     label.top = GUI_FOOTER_TOP + (GUI_FOOTER_H - label.height) / 2;

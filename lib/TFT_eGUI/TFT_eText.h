@@ -137,7 +137,7 @@ inline void drawAligned(
 
 /// Draws text with its middle on (x, y).
 template<typename TCanvas>
-bool drawCenteredString(
+bool drawCentreString(
   TCanvas& canvas,
   const int x, const int y, 
   const char* text, 

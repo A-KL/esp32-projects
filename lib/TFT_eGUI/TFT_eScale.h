@@ -1,8 +1,6 @@
 #pragma once
 
 #include <vector>
-#include "TFT_eSPI_Ex.h"
-#include "TFT_eWidget.h"
 #include "TFT_eText.h"
 
 enum TFT_eScale_Indicators {
@@ -114,7 +112,7 @@ class TFT_eScale : public TFT_eWidget
                         // _text_rotation.setTextColor(foreground_color, background_color);
                         // _text_rotation.drawString(label, 0, 0);
 
-                        drawCenteredString(_text_rotation, 
+                        drawCentreString(_text_rotation, 
                                 0,0, 
                                 label, _fontSize, 
                                 foreground_color, background_color);
@@ -133,7 +131,7 @@ class TFT_eScale : public TFT_eWidget
                         //     text_center - text_h / 2, 
                         //     1);
 
-                        drawCenteredString(_canvas, 
+                        drawCentreString(_canvas, 
                                 start_padding + long_marks_interval * i - mark_w/2, 
                                 text_center - text_h / 2,
                                 label,
@@ -246,7 +244,7 @@ class TFT_eScale : public TFT_eWidget
                         // _canvas.setTextDatum(TL_DATUM);
 
                         // setTextColor(_canvas, foreground_color, background_color);
-                        drawCenteredString(_canvas, 
+                        drawCentreString(_canvas, 
                             text_x, y, 
                             label.c_str(), _fontSize, 
                             foreground_color, background_color);
@@ -262,7 +260,7 @@ class TFT_eScale : public TFT_eWidget
                         // _text_rotation.setTextColor(foreground_color, background_color);
                         // _text_rotation.drawString(label.c_str(), 0, 0);
 
-                        drawCenteredString(_text_rotation, 
+                        drawCentreString(_text_rotation, 
                             0, 0, 
                             label.c_str(), _fontSize,
                             foreground_color, background_color);

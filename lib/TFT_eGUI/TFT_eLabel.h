@@ -1,7 +1,7 @@
 #pragma once
 
 #include <vector>
-#include "TFT_eSPI_Ex.h"
+#include "TFT_eText.h"
 
 class TFT_eLabel : public TFT_eWidget
 {
@@ -17,12 +17,15 @@ class TFT_eLabel : public TFT_eWidget
 
         void init() 
         {
-            height = _canvas.fontHeight() > height ? _canvas.fontHeight() : height;
+            // signed: height and width default to -1
+            const int text_h = (int)fontHeight(_canvas);
+            height = text_h > height ? text_h : height;
             height += borders_thickness[1];
             height += borders_thickness[3];
             height += default_padding_h;
 
-            width = _canvas.textWidth(_text_updated) > width ? _canvas.textWidth(_text_updated) : width;
+            const int text_w = (int)textWidth(_canvas, _text_updated);
+            width = text_w > width ? text_w : width;
             width += borders_thickness[0];
             width += borders_thickness[2];
             width += default_padding_w;
@@ -70,21 +73,28 @@ class TFT_eLabel : public TFT_eWidget
             }
 
            // auto text_string = String(_text);
+            //_canvas.setTextColor(foreground_color);
+            //_canvas.drawCentreString(_text, width/2,  , 1);
 
-            _canvas.setTextColor(foreground_color);
-            _canvas.drawCentreString(_text, width/2, (height - _canvas.fontHeight())/2 , 1);
-            
+            drawCentreString(_canvas, width/2, height/2, _text, _fontSize, foreground_color, background_color);
+
             _canvas.pushSprite(left, top);
         }
 
-        void setText(const char* text)
+        inline void setText(const char* text)
         {
             _text_updated = text;
+        }
+
+        inline void setFontSize(const uint8_t fontSize)
+        {
+            _fontSize = fontSize;
         }
 
     private:
         const char* _text = nullptr;
         const char* _text_updated;
+        uint8_t _fontSize = 12;
 
         const int default_padding_w = 2;
         const int default_padding_h = 2;

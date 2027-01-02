@@ -67,10 +67,6 @@ void setup()
 
   please_stand_by(canvas);
 
-  // canvas.DrawImage(0, 30, 320, 180, espressif_logo_featured);
-  // canvas.DrawText(0, 220, 320, 20, "Connecting...", Color::Black, Color::White);
-  
-  // form.Update(canvas);
   log_i("Initializing LCD...OK");
 }
 
@@ -92,7 +88,6 @@ void loop()
     last_ms = now;
   }
 
-  canvas.SetFont(0, 20);
   canvas.DrawText(5, 5, 120, 24, fps_text, Color::White, Color::Black);
   // form.Update(canvas);
 }

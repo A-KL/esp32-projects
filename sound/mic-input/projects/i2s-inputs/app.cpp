@@ -36,6 +36,7 @@ void log_init()
 
 void setup() {
     log_init();
+    delay(2000);
 
     gui_init();
     gui_set_input((int)1);
@@ -65,13 +66,14 @@ void setup() {
     decoder.addNotifyAudioChange(vu);
     decoder.begin();
   #endif
+  log_i("Init: OK\n");
 }
 
 void loop(){
   copier.copy();
 
-  left_pb.value = vu.value_left();
-  right_pb.value = vu.value_right();
+  // left_pb.value = vu.value_left();
+  // right_pb.value = vu.value_right();
 
   gui_update();
 }

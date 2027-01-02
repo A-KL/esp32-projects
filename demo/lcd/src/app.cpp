@@ -60,6 +60,8 @@ void setup()
   driver.setRGBWBrightness(0, 0, 0, 255);
   #endif
 
+  log_i("Initializing LCD...");
+
   canvas.Init(Color::White);
   canvas.LoadFont(NotoSans_Bold, sizeof(NotoSans_Bold));
 
@@ -69,9 +71,28 @@ void setup()
   // canvas.DrawText(0, 220, 320, 20, "Connecting...", Color::Black, Color::White);
   
   // form.Update(canvas);
+  log_i("Initializing LCD...OK");
 }
 
-void loop() 
+void loop()
 {
+  static uint32_t frames = 0;
+  static uint32_t last_ms = millis();
+  static char fps_text[16] = "FPS: --";
+
+  please_stand_by(canvas);
+
+  frames++;
+  const uint32_t now = millis();
+  if (now - last_ms >= 1000) {
+    const float fps = frames * 1000.0f / (now - last_ms);
+    snprintf(fps_text, sizeof(fps_text), "FPS: %.1f", fps);
+    log_i("%s", fps_text);
+    frames = 0;
+    last_ms = now;
+  }
+
+  canvas.SetFont(0, 20);
+  canvas.DrawText(5, 5, 120, 24, fps_text, Color::White, Color::Black);
   // form.Update(canvas);
 }

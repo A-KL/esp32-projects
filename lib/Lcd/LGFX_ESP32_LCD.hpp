@@ -122,7 +122,11 @@ public:
       cfg.spi_host   = SPI3_HOST;
       #endif
 
+      #ifdef TFT_SPI_MODE
+      cfg.spi_mode    = TFT_SPI_MODE;    // Set SPI communication mode (0 ~ 3)
+      #else
       cfg.spi_mode    = 0;               // Set SPI communication mode (0 ~ 3)
+      #endif
 
       #ifdef SPI_FREQUENCY
       cfg.freq_write  = SPI_FREQUENCY;
@@ -189,9 +193,10 @@ public:
 
       auto invert_color = false;
 
-      #if defined(TFT_INVERSION_ON)
+      #if defined(TFT_INVERSION_ON) and (TFT_INVERSION_ON==1)
       invert_color = true;
-      #elif defined(TFT_INVERSION_OFF)
+      #else
+//      #elif defined(TFT_INVERSION_OFF)
       invert_color = false;
       #endif
 
@@ -239,7 +244,11 @@ public:
       cfg.pin_bl      = TFT_BLK;    // pin number to which the backlight is connected 
       cfg.invert      = false;      // true to invert the brightness of the backlight
       cfg.freq        = 400;        // Backlight PWM frequency
-      cfg.pwm_channel = 15;         // PWM channel number to use
+      #ifdef TFT_BLK_PWM_CHANNEL
+      cfg.pwm_channel = TFT_BLK_PWM_CHANNEL;
+      #else
+      cfg.pwm_channel = 7;          // PWM channel number to use (ESP32-S2/S3/C3 only have channels 0-7)
+      #endif
 
       _light_instance.config(cfg);
       _panel_instance.setLight(&_light_instance); // Sets the backlight to the panel.
